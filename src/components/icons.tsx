@@ -204,6 +204,43 @@ const paths: Record<string, React.ReactNode> = {
       <path d="M6 3.5A1.5 1.5 0 0 0 4.5 5v14A1.5 1.5 0 0 0 6 20.5M9.5 8h6M9.5 12h6" />
     </>
   ),
+  heart: (
+    <path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8 3.2c0 5.7-8 10.7-8 10.7z" />
+  ),
+  video: (
+    <>
+      <rect x="3" y="6.5" width="12.5" height="11" rx="3" />
+      <path d="m15.5 10.5 5.5-3v9l-5.5-3" />
+    </>
+  ),
+  radio: (
+    <>
+      <circle cx="12" cy="12" r="2.2" />
+      <path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14" />
+    </>
+  ),
+  bot: (
+    <>
+      <rect x="4.5" y="8.5" width="15" height="11" rx="3.5" />
+      <path d="M12 8.5V4.8M9 4.8h6" />
+      <circle cx="9.2" cy="13.5" r="0.6" fill="currentColor" />
+      <circle cx="14.8" cy="13.5" r="0.6" fill="currentColor" />
+      <path d="M9.5 16.8h5" />
+    </>
+  ),
+  briefcase: (
+    <>
+      <rect x="3" y="7.5" width="18" height="12.5" rx="3" />
+      <path d="M9 7.5V6a3 3 0 0 1 3-3 3 3 0 0 1 3 3v1.5M3 12.5h18M12 11v3" />
+    </>
+  ),
+  award: (
+    <>
+      <circle cx="12" cy="9" r="5.5" />
+      <path d="m9.3 13.8-1.8 7 4.5-2.6 4.5 2.6-1.8-7" />
+      <path d="m9.8 9 1.7 1.7 3-3.2" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof paths;

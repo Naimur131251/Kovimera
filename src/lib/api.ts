@@ -880,6 +880,7 @@ export const api = {
         score: num(so.score),
         detail: str(so.detail) || str(so.description) || (str(so.conceptSlug) ? "Assessment + project proof" : undefined),
         verifiedAt: str(so.verifiedAt) || str(so.date),
+        certificateCode: str(so.certificateCode),
       };
     });
     return {

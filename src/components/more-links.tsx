@@ -11,6 +11,12 @@ const links: { href: string; label: string; hint: string; icon: IconName }[] = [
   { href: "/notebook", label: "Mistake Notebook", hint: "Turn wrong answers into strengths", icon: "notebook" },
   { href: "/compare", label: "Compare", hint: "Which tool should you choose?", icon: "scale" },
   { href: "/mentors", label: "Mentors", hint: "Guidance from proven learners", icon: "graduation" },
+  { href: "/reels", label: "Learning Reels", hint: "One concept in under a minute", icon: "video" },
+  { href: "/live", label: "Live Sessions", hint: "Learn together in real time", icon: "radio" },
+  { href: "/mentor", label: "AI Mentor", hint: "Hints first, answers last", icon: "bot" },
+  { href: "/interview", label: "Interview Practice", hint: "Mock questions with model answers", icon: "briefcase" },
+  { href: "/assessments", label: "Verified Assessments", hint: "Prove a skill, earn a certificate", icon: "award" },
+  { href: "/talent", label: "Talent", hint: "Verified learners recruiters can trust", icon: "search" },
 ];
 
 /** "More on Kovimera" grouped card — the mobile home for Phase 2 sections. */

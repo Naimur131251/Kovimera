@@ -162,3 +162,26 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   .pop-in, .sheet-up { animation: none; }
 }
+
+/* Phase 3: animated reel gradient + print-friendly certificate */
+@keyframes reel-pan {
+  0% { background-position: 0% 0%; }
+  50% { background-position: 100% 100%; }
+  100% { background-position: 0% 0%; }
+}
+.reel-bg {
+  background-size: 180% 180%;
+  animation: reel-pan 14s ease-in-out infinite;
+}
+@keyframes live-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.82); }
+}
+.live-dot { animation: live-dot 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .reel-bg, .live-dot { animation: none; }
+}
+@media print {
+  body { background: #fff; }
+  .no-print { display: none !important; }
+}

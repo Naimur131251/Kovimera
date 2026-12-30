@@ -72,6 +72,8 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
           match: (p) => p.startsWith("/learn") || p.startsWith("/lesson"),
         },
         { href: "/explore", label: "Explore", icon: "compass", match: (p) => p.startsWith("/explore") },
+        { href: "/reels", label: "Reels", icon: "video", match: (p) => p.startsWith("/reels") },
+        { href: "/live", label: "Live", icon: "radio", match: (p) => p.startsWith("/live") },
       ],
     },
     {
@@ -86,6 +88,7 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
           match: (p) => p.startsWith("/messages"),
         },
         { href: "/mentors", label: "Mentors", icon: "graduation", match: (p) => p.startsWith("/mentors") },
+        { href: "/talent", label: "Talent", icon: "briefcase", match: (p) => p.startsWith("/talent") },
         {
           href: "/notifications",
           label: "Notifications",
@@ -107,6 +110,14 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
         },
         { href: "/notebook", label: "Notebook", icon: "notebook", match: (p) => p.startsWith("/notebook") },
         { href: "/compare", label: "Compare", icon: "scale", match: (p) => p.startsWith("/compare") },
+        { href: "/mentor", label: "AI Mentor", icon: "bot", match: (p) => p === "/mentor" },
+        { href: "/interview", label: "Interview", icon: "briefcase", match: (p) => p.startsWith("/interview") },
+        {
+          href: "/assessments",
+          label: "Assessments",
+          icon: "award",
+          match: (p) => p.startsWith("/assessments"),
+        },
       ],
     },
     {

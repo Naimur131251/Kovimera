@@ -7,8 +7,8 @@ const SESSION_KEY = "kovimera_splash_seen";
 
 /**
  * Animated Steps K splash, once per session.
- * Geometry matches the final logo pack: two teal steps (34x26 at
- * (84,70) and (128,36)) ascending to the gold dot, clear of the K leg.
+ * Geometry matches the approved logo: two original teal steps (27x21 at
+ * (90,82) and (114,59)), gold ball at (151.5,46.5) in the 3rd step place.
  * Click/tap to skip; prefers-reduced-motion shows the final mark instantly.
  */
 const emptySubscribe = () => () => undefined;
@@ -81,10 +81,10 @@ export function Splash() {
             strokeLinecap="round"
           />
           {/* Two teal steps pop in one by one, ascending, clear of the leg */}
-          <rect className="splash-el" style={{ animationDelay: "0.38s" }} x="84" y="70" width="34" height="26" rx="7" fill="#2DD4BF" />
-          <rect className="splash-el" style={{ animationDelay: "0.58s" }} x="128" y="36" width="34" height="26" rx="7" fill="#2DD4BF" />
+          <rect className="splash-el" style={{ animationDelay: "0.38s" }} x="90" y="82" width="27" height="21" rx="6" fill="#2DD4BF" />
+          <rect className="splash-el" style={{ animationDelay: "0.58s" }} x="114" y="59" width="27" height="21" rx="6" fill="#2DD4BF" />
           {/* Gold goal dot */}
-          <circle className="splash-dot" style={{ animationDelay: "0.80s, 1.15s" }} cx="174" cy="24" r="11" fill="#FBBF24" />
+          <circle className="splash-dot" style={{ animationDelay: "0.80s, 1.15s" }} cx="151.5" cy="46.5" r="11" fill="#FBBF24" />
         </svg>
         <span className="splash-word mt-6 block text-4xl font-extrabold tracking-tight" style={{ animationDelay: "0.95s" }}>
           {config.name}

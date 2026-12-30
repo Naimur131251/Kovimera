@@ -273,6 +273,14 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
                       <div className="mt-2">
                         <ProgressBar percent={skill.score} />
                       </div>
+                      {skill.certificateCode && (
+                        <Link
+                          href={`/verify/${skill.certificateCode}`}
+                          className="mt-2.5 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-teal/45 bg-teal/10 px-3 py-1.5 text-[12.5px] font-extrabold text-teal transition active:scale-95"
+                        >
+                          <Icon name="shield" size={14} /> Verify certificate
+                        </Link>
+                      )}
                     </div>
                   </div>
                 ))}

@@ -11,6 +11,15 @@ import { Avatar, Chip, EmptyState, ErrorState, FollowButton, Loading, MentorBadg
 import { ComparisonCard } from "@/components/compare-card";
 import { MoreLinks } from "@/components/more-links";
 
+const phase3Entries = [
+  { href: "/reels", label: "Learning Reels", hint: "One concept in under a minute", icon: "video" as const, gradient: "linear-gradient(140deg,#0d9488,#38bdf8)" },
+  { href: "/live", label: "Live Sessions", hint: "Learn together in real time", icon: "radio" as const, gradient: "linear-gradient(140deg,#be123c,#f59e0b)" },
+  { href: "/mentor", label: "AI Mentor", hint: "Hints first, answers last", icon: "bot" as const, gradient: "linear-gradient(140deg,#155e8a,#2dd4bf)" },
+  { href: "/interview", label: "Interview Practice", hint: "Mock questions, model answers", icon: "briefcase" as const, gradient: "linear-gradient(140deg,#1d4ed8,#7c3aed)" },
+  { href: "/assessments", label: "Assessments", hint: "Prove a skill, earn a certificate", icon: "award" as const, gradient: "linear-gradient(140deg,#b45309,#fbbf24)" },
+  { href: "/talent", label: "Talent", hint: "Verified learners, ready to hire", icon: "search" as const, gradient: "linear-gradient(140deg,#065f46,#155e8a)" },
+];
+
 const topics = [
   { key: "all", label: "All" },
   { key: "Foundations", label: "Foundations" },
@@ -140,6 +149,32 @@ export default function ExplorePage() {
             </button>
           ))}
         </div>
+
+        {!query && topic === "all" && (
+          <section className="mt-5" aria-label="New ways to learn and prove">
+            <SectionLabel>Learn · Prove · Rise</SectionLabel>
+            <div className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {phase3Entries.map((entry) => (
+                <Link
+                  key={entry.href}
+                  href={entry.href}
+                  className="rounded-[18px] border border-line bg-card p-4 transition hover:border-teal/45 active:scale-[0.99]"
+                >
+                  <span
+                    className="grid h-11 w-11 place-items-center rounded-[14px] text-white"
+                    style={{ background: entry.gradient }}
+                  >
+                    <Icon name={entry.icon} size={22} />
+                  </span>
+                  <span className="mt-3 block text-[14.5px] font-extrabold leading-snug">{entry.label}</span>
+                  <span className="mt-1 block text-[12px] font-semibold leading-snug text-faint">
+                    {entry.hint}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         {data === null ? (
           <Loading label="Loading Explore…" />

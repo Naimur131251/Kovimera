@@ -163,6 +163,7 @@ export interface VerifiedSkill {
   score: number;
   detail?: string;
   verifiedAt?: string;
+  certificateCode?: string;
 }
 
 export interface ProfileProject {

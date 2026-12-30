@@ -190,6 +190,23 @@ export default function LessonPage({ params }: { params: Promise<{ slug: string 
               </div>
             </div>
 
+            {/* AI mentor for this concept */}
+            <Link
+              href={`/mentor?concept=${lesson.slug}`}
+              className="mt-5 flex items-center gap-3.5 rounded-[20px] border border-teal/35 bg-card p-4 transition hover:border-teal/60 active:scale-[0.99]"
+            >
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-gradient-to-br from-teal to-teal-dark text-[#03211c]">
+                <Icon name="bot" size={23} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-extrabold">Stuck on this concept?</span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-muted">
+                  Ask your AI mentor — hints first, so it really sticks.
+                </span>
+              </span>
+              <Icon name="chevron" size={19} className="shrink-0 text-faint" />
+            </Link>
+
             {/* Flow diagram */}
             {lesson.flow && lesson.flow.boxes.length > 0 && (
               <figure
