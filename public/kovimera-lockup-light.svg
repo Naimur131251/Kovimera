@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 200">
+<rect width="720" height="200" fill="#FFFFFF"/>
+<g transform="translate(33 18) scale(0.82)"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#0B1F3A"/><stop offset="1" stop-color="#155E8A"/></linearGradient></defs>
+<rect width="200" height="200" rx="44" fill="url(#g)"/>
+<rect x="42" y="46" width="25" height="120" rx="12" fill="#FFFFFF"/>
+<rect x="90" y="82" width="27" height="21" rx="6" fill="#2DD4BF"/><rect x="114" y="59" width="27" height="21" rx="6" fill="#2DD4BF"/>
+<path d="M80 118 L138 164" fill="none" stroke="#FFFFFF" stroke-width="25" stroke-linecap="round"/>
+<circle cx="151.5" cy="46.5" r="11" fill="#FBBF24"/>
+</g>
+<text x="232" y="118" font-family="Arial, Helvetica, sans-serif" font-size="80" font-weight="800" letter-spacing="-2" fill="#0F172A">Kovi<tspan fill="#0D9488">mera</tspan></text><text x="236" y="162" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" letter-spacing="6" fill="#64748B">LEARN · PROVE · RISE</text>
+</svg>
