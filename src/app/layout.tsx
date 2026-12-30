@@ -5,6 +5,7 @@ import { Splash } from "@/components/splash";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(config.siteUrl),
   title: {
     default: `${config.name} — ${config.tagline}`,
     template: `%s · ${config.name}`,

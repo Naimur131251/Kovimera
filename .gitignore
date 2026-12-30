@@ -1,6 +1,12 @@
 node_modules/
 .next/
 out/
-.env*.local
+.open-next/
+.wrangler/
+# Env files are ignored, except the public-URL-only ones that are committed
+# on purpose (no secrets in either).
+.env*
+!.env.example
+!.env.production
 *.tsbuildinfo
 next-env.d.ts

@@ -1,4 +1,4 @@
-# Kovimera — Client (Phase 1)
+# Kovimera — Client
 
 Next.js (App Router) + TypeScript + Tailwind CSS v4. No extra UI libraries; inline SVG icons.
 
@@ -18,6 +18,43 @@ npm run typecheck
 
 The API server is a separate app (`../server`). If it is not running, pages show a
 friendly "can't reach the server" message with a retry button instead of crashing.
+
+## Deploy — Cloudflare Workers (free, via OpenNext)
+
+Live (placeholder until first deploy): https://kovimera.craftdev.workers.dev
+
+One-time: log in to Cloudflare from this folder:
+
+```bash
+npx wrangler login
+```
+
+Then deploy (builds with OpenNext, then uploads the Worker):
+
+```bash
+npm run deploy
+```
+
+Other commands: `npm run preview` (build + local Workers preview),
+`npm run upload` (build + upload a new version without promoting it).
+
+Config lives in `wrangler.jsonc` (Worker name `kovimera`, `nodejs_compat`) and
+`open-next.config.ts`. No secrets are needed in the client.
+
+### Environment
+
+Production public URLs are committed in `.env.production` (public URLs only,
+no secrets) and baked into the build:
+
+```
+NEXT_PUBLIC_API_URL=https://kovimera-server.onrender.com
+NEXT_PUBLIC_SITE_URL=https://kovimera.craftdev.workers.dev
+```
+
+If the Render service name differs, edit `NEXT_PUBLIC_API_URL` in
+`.env.production` (that one file) and redeploy. For local development copy
+`.env.example` to `.env.local` (localhost API + site URL); `.env.local` is
+git-ignored, while `.env.example` and `.env.production` are committed on purpose.
 
 ## Routes
 

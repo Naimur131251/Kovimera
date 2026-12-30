@@ -1,0 +1,15 @@
+{
+  // Kovimera client on Cloudflare Workers (free) via OpenNext.
+  // Deploy: npm run deploy   (after: npx wrangler login)
+  // Live: https://kovimera.craftdev.workers.dev
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kovimera",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  }
+}
