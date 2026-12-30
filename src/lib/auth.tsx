@@ -100,6 +100,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         apply(await api.register({ name, username: username || undefined, email, password })),
       demo: async () => apply(await api.demo()),
       logout: () => {
+        // Best-effort server-side session revoke (Phase 5). The token is
+        // captured synchronously inside api.serverLogout, so clearing the
+        // local session right away is safe; offline logout still works.
+        void api.serverLogout().catch(() => undefined);
         clearSession();
         setCachedUser(null);
       },

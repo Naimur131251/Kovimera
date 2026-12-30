@@ -185,3 +185,31 @@ button:disabled {
   body { background: #fff; }
   .no-print { display: none !important; }
 }
+
+/* Phase 5: moving watermark over protected video / cheat sheet.
+   Deterrent only — it makes screenshots traceable, it cannot stop them. */
+@keyframes watermark-drift {
+  0% { transform: translate(4%, 6%) rotate(-8deg); }
+  25% { transform: translate(52%, 18%) rotate(-8deg); }
+  50% { transform: translate(30%, 58%) rotate(-8deg); }
+  75% { transform: translate(64%, 72%) rotate(-8deg); }
+  100% { transform: translate(4%, 6%) rotate(-8deg); }
+}
+.watermark-drift { animation: watermark-drift 26s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .watermark-drift { animation: none; }
+}
+
+/* Phase 5 print deterrent: protected content never prints; a notice does. */
+.print-only-notice { display: none; }
+@media print {
+  .protected-content { display: none !important; }
+  .print-only-notice {
+    display: block !important;
+    color: #111;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 48px 24px;
+    text-align: center;
+  }
+}

@@ -181,6 +181,28 @@ export default function LearnPage() {
               </Link>
             )}
 
+            {/* Phase 5: technology tracks (HTML first) */}
+            <Link
+              href="/tech"
+              className="mt-3.5 flex items-center gap-3.5 rounded-[20px] border border-gold/40 bg-card p-4 transition hover:border-gold/70 active:scale-[0.99]"
+            >
+              <span className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[16px] bg-gradient-to-br from-[#b45309] to-[#db2777] font-mono text-[15px] font-extrabold text-white">
+                {"</>"}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] font-extrabold tracking-[0.14em] text-gold">
+                  TECH TRACKS · NEW
+                </span>
+                <span className="mt-0.5 block truncate text-[16.5px] font-extrabold">
+                  HTML Track — watch, pass the exam, earn the cheat sheet
+                </span>
+                <span className="block truncate text-[12.5px] text-muted">
+                  Topic by topic, with a verified cheat sheet for every topic you prove.
+                </span>
+              </span>
+              <Icon name="chevron" size={20} className="shrink-0 text-faint" />
+            </Link>
+
             {lockedNote && (
               <p className="mt-4 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm font-semibold text-[#fdeec9]" role="status">
                 {lockedNote}

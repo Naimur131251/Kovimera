@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, type SessionInfo } from "@/lib/api";
+import { isStaff, tech } from "@/lib/tech";
 import { useAuth } from "@/lib/auth";
 import { Icon } from "@/components/icons";
 import { AppShell } from "@/components/shell";
@@ -182,6 +183,10 @@ function SettingsForm({ user }: { user: User }) {
 
         <PushSection />
 
+        <SessionsSection />
+
+        {isStaff(user.role) && <StaffSection role={user.role} />}
+
         <div className="mt-8 rounded-[20px] border border-line bg-card p-5">
           <h2 className="font-extrabold">Account</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted">
@@ -284,6 +289,234 @@ function PushSection() {
         </div>
       )}
       {note && <p className="mt-3 text-sm font-semibold text-muted" role="status">{note}</p>}
+    </div>
+  );
+}
+
+
+/** Phase 5: signed-in devices for this account. */
+function SessionsSection() {
+  const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const [busyId, setBusyId] = useState("");
+
+  useEffect(() => {
+    api
+      .sessions()
+      .then(setSessions)
+      .catch((err: unknown) =>
+        setError(
+          err instanceof ApiError && err.status === 404
+            ? "Device sessions will appear here after the server update."
+            : err instanceof ApiError
+              ? err.message
+              : "Could not load your sessions.",
+        ),
+      );
+  }, []);
+
+  async function revoke(id: string) {
+    setBusyId(id);
+    setNote("");
+    try {
+      await api.revokeSession(id);
+      setSessions((prev) => (prev || []).filter((item) => item.id !== id));
+      setNote("That device has been signed out.");
+    } catch (err) {
+      setNote(err instanceof ApiError ? err.message : "Could not sign out that device.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function logoutOthers() {
+    setBusyId("others");
+    setNote("");
+    try {
+      await api.logoutOthers();
+      setSessions((prev) => (prev || []).filter((item) => item.current));
+      setNote("All other devices have been signed out. This device stays signed in.");
+    } catch (err) {
+      setNote(err instanceof ApiError ? err.message : "Could not sign out other devices.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  const formatDate = (iso?: string) =>
+    iso
+      ? new Date(iso).toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })
+      : "";
+
+  return (
+    <div className="mt-8 rounded-[20px] border border-line bg-card p-5">
+      <h2 className="flex items-center gap-2 font-extrabold">
+        <Icon name="shield" size={18} /> Signed-in devices
+      </h2>
+      <p className="mt-1 text-sm leading-relaxed text-muted">
+        Every device signed in to your account. Sign out anything you do not recognise.
+      </p>
+
+      {sessions === null && !error ? (
+        <p className="mt-4 text-sm text-muted">Loading devices…</p>
+      ) : error ? (
+        <p className="mt-4 text-sm font-semibold text-muted" role="status">
+          {error}
+        </p>
+      ) : sessions && sessions.length === 0 ? (
+        <p className="mt-4 text-sm text-muted">No active sessions found for this account.</p>
+      ) : (
+        <>
+          <ul className="mt-3 divide-y divide-line">
+            {(sessions || []).map((session) => (
+              <li key={session.id} className="flex items-center gap-3 py-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-teal/15 text-teal">
+                  <Icon name="user" size={19} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2 text-[14.5px] font-extrabold">
+                    {session.deviceName}
+                    {session.current && (
+                      <span className="rounded-full bg-teal/15 px-2 py-0.5 text-[11px] font-extrabold text-teal">
+                        This device
+                      </span>
+                    )}
+                  </span>
+                  <span className="block text-[12.5px] text-faint">
+                    {session.createdAt ? `Signed in ${formatDate(session.createdAt)}` : ""}
+                    {session.lastSeenAt ? ` · Last active ${formatDate(session.lastSeenAt)}` : ""}
+                  </span>
+                </span>
+                {!session.current && (
+                  <button
+                    type="button"
+                    disabled={busyId === session.id}
+                    onClick={() => revoke(session.id)}
+                    className="shrink-0 rounded-xl border border-rose/45 bg-rose/10 px-3 py-2 text-[12.5px] font-extrabold text-rose transition active:scale-95 disabled:opacity-60"
+                  >
+                    {busyId === session.id ? "Signing out…" : "Sign out"}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {(sessions || []).some((item) => !item.current) && (
+            <button
+              type="button"
+              disabled={busyId === "others"}
+              onClick={logoutOthers}
+              className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line-2 px-5 py-3 font-extrabold text-muted transition hover:text-ink active:scale-[0.98] disabled:opacity-60"
+            >
+              {busyId === "others" ? "Signing out…" : "Sign out all other devices"}
+            </button>
+          )}
+        </>
+      )}
+      {note && (
+        <p className="mt-3 text-sm font-semibold text-muted" role="status">
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Phase 5 staff shortcuts: content panel + quick topic-video setter. */
+function StaffSection({ role }: { role?: string }) {
+  const [slug, setSlug] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+
+  const inputClass =
+    "min-h-12 w-full rounded-2xl border border-line-2 bg-navy/60 px-4 text-[15px] text-ink placeholder:text-faint";
+
+  async function saveVideo(e: React.FormEvent) {
+    e.preventDefault();
+    if (!slug.trim() || !videoUrl.trim()) {
+      setError("Enter both the topic slug and the video URL.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setNote("");
+    try {
+      await tech.setTopicVideo(slug.trim(), videoUrl.trim());
+      setNote(`Video saved for “${slug.trim()}”. Learners will see it on the topic page.`);
+      setVideoUrl("");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not save the video. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-8 rounded-[20px] border border-gold/40 bg-card p-5">
+      <h2 className="flex items-center gap-2 font-extrabold">
+        <Icon name="shield" size={18} className="text-gold" /> Staff · {role}
+      </h2>
+      <p className="mt-1 text-sm leading-relaxed text-muted">
+        Add tracks, topics, videos, exams and cheat sheets in the Content Panel.
+      </p>
+      <Link
+        href="/admin/content"
+        className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-[#fcd34d] to-gold-dark px-5 py-3 font-extrabold text-[#2b1a00] transition active:scale-[0.98]"
+      >
+        <Icon name="layers" size={18} /> Open Content Panel
+      </Link>
+
+      <form onSubmit={saveVideo} noValidate className="mt-5 space-y-3 border-t border-line pt-5">
+        <p className="text-sm font-extrabold">Quick-set a topic video</p>
+        <div>
+          <label htmlFor="staff-topic-slug" className="mb-1.5 block text-sm font-bold">
+            Topic slug
+          </label>
+          <input
+            id="staff-topic-slug"
+            value={slug}
+            onChange={(e) => setSlug(e.target.value)}
+            placeholder="e.g. html-intro"
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="staff-video-url" className="mb-1.5 block text-sm font-bold">
+            YouTube video URL
+          </label>
+          <input
+            id="staff-video-url"
+            value={videoUrl}
+            onChange={(e) => setVideoUrl(e.target.value)}
+            placeholder="https://www.youtube.com/watch?v=…"
+            inputMode="url"
+            className={inputClass}
+          />
+        </div>
+        {error && (
+          <p className="text-[13px] font-semibold text-rose" role="alert">
+            {error}
+          </p>
+        )}
+        {note && (
+          <p className="flex items-center gap-2 text-[13px] font-bold text-teal" role="status">
+            <Icon name="check" size={15} /> {note}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={busy}
+          className="flex min-h-12 w-full items-center justify-center rounded-2xl border border-teal/45 bg-teal/10 px-5 py-3 font-extrabold text-teal transition active:scale-[0.98] disabled:opacity-60"
+        >
+          {busy ? "Saving…" : "Save video"}
+        </button>
+      </form>
     </div>
   );
 }

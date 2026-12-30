@@ -12,6 +12,7 @@ import { ComparisonCard } from "@/components/compare-card";
 import { MoreLinks } from "@/components/more-links";
 
 const phase3Entries = [
+  { href: "/tech", label: "Tech Tracks", hint: "HTML topic by topic — watch, exam, cheat sheet", icon: "code" as const, gradient: "linear-gradient(140deg,#b45309,#db2777)" },
   { href: "/reels", label: "Learning Reels", hint: "One concept in under a minute", icon: "video" as const, gradient: "linear-gradient(140deg,#0d9488,#38bdf8)" },
   { href: "/live", label: "Live Sessions", hint: "Learn together in real time", icon: "radio" as const, gradient: "linear-gradient(140deg,#be123c,#f59e0b)" },
   { href: "/mentor", label: "AI Mentor", hint: "Hints first, answers last", icon: "bot" as const, gradient: "linear-gradient(140deg,#155e8a,#2dd4bf)" },

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { tech } from "@/lib/tech";
 import { useAuth, useRequireAuth } from "@/lib/auth";
 import { Icon, type IconName } from "./icons";
 import { Avatar, Loading, Logo } from "./ui";
@@ -20,24 +21,34 @@ interface Badges {
   notifications: number;
   messages: number;
   revisionDue: number;
+  techRevisionDue: number;
 }
 
 function useBadges(pathname: string, enabled: boolean): Badges {
-  const [badges, setBadges] = useState<Badges>({ notifications: 0, messages: 0, revisionDue: 0 });
+  const [badges, setBadges] = useState<Badges>({
+    notifications: 0,
+    messages: 0,
+    revisionDue: 0,
+    techRevisionDue: 0,
+  });
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    Promise.allSettled([api.notifications(), api.conversations(), api.revision()]).then(
-      ([n, c, r]) => {
-        if (cancelled) return;
-        setBadges({
-          notifications: n.status === "fulfilled" ? n.value.filter((x) => !x.read).length : 0,
-          messages:
-            c.status === "fulfilled" ? c.value.reduce((a, x) => a + (x.unread || 0), 0) : 0,
-          revisionDue: r.status === "fulfilled" ? r.value.dueCount : 0,
-        });
-      },
-    );
+    Promise.allSettled([
+      api.notifications(),
+      api.conversations(),
+      api.revision(),
+      tech.revision(),
+    ]).then(([n, c, r, t]) => {
+      if (cancelled) return;
+      setBadges({
+        notifications: n.status === "fulfilled" ? n.value.filter((x) => !x.read).length : 0,
+        messages:
+          c.status === "fulfilled" ? c.value.reduce((a, x) => a + (x.unread || 0), 0) : 0,
+        revisionDue: r.status === "fulfilled" ? r.value.dueCount : 0,
+        techRevisionDue: t.status === "fulfilled" ? t.value.dueCount : 0,
+      });
+    });
     return () => {
       cancelled = true;
     };
@@ -70,6 +81,13 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
           label: "Learn",
           icon: "map",
           match: (p) => p.startsWith("/learn") || p.startsWith("/lesson"),
+        },
+        {
+          href: "/tech",
+          label: "Tech Tracks",
+          icon: "code",
+          badge: badges.techRevisionDue,
+          match: (p) => p.startsWith("/tech"),
         },
         { href: "/explore", label: "Explore", icon: "compass", match: (p) => p.startsWith("/explore") },
         { href: "/reels", label: "Reels", icon: "video", match: (p) => p.startsWith("/reels") },
@@ -121,6 +139,21 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
         },
       ],
     },
+    ...(user.role === "admin" || user.role === "moderator"
+      ? [
+          {
+            label: "Staff",
+            items: [
+              {
+                href: "/admin/content",
+                label: "Content Panel",
+                icon: "shield" as IconName,
+                match: (p: string) => p.startsWith("/admin"),
+              },
+            ],
+          },
+        ]
+      : []),
     {
       label: "You",
       items: [
@@ -218,7 +251,11 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
             href="/learn"
             label="Learn"
             icon="map"
-            active={pathname.startsWith("/learn") || pathname.startsWith("/lesson")}
+            active={
+              pathname.startsWith("/learn") ||
+              pathname.startsWith("/lesson") ||
+              pathname.startsWith("/tech")
+            }
           />
           <Link
             href="/create"

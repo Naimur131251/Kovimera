@@ -29,5 +29,5 @@
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload"
   },
-  "version": "0.4.0"
+  "version": "0.5.0"
 }

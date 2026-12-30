@@ -96,11 +96,72 @@ export function writeOfflineQueue(queue: QueuedCompletion[]) {
 export class ApiError extends Error {
   status: number;
   offline: boolean;
-  constructor(message: string, status = 0, offline = false) {
+  /** Whole server payload on HTTP errors (e.g. cooldownUntil on a 403). */
+  data?: unknown;
+  constructor(message: string, status = 0, offline = false, data?: unknown) {
     super(message);
     this.status = status;
     this.offline = offline;
+    this.data = data;
   }
+}
+
+/* ---------- Phase 5: device identity for sessions ---------- */
+const DEVICE_KEY = "kovimera_device_id";
+
+/** Stable per-browser device id (localStorage uuid), sent on auth calls. */
+export function getDeviceId(): string {
+  if (typeof window === "undefined") return "";
+  let id = window.localStorage.getItem(DEVICE_KEY);
+  if (!id) {
+    id =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    window.localStorage.setItem(DEVICE_KEY, id);
+  }
+  return id;
+}
+
+/** Short human label like "Chrome on Windows" for the sessions list. */
+export function getDeviceName(): string {
+  if (typeof window === "undefined") return "This device";
+  const ua = window.navigator.userAgent;
+  const browser = /edg\//i.test(ua)
+    ? "Edge"
+    : /opr\/|opera/i.test(ua)
+      ? "Opera"
+      : /chrome|crios/i.test(ua)
+        ? "Chrome"
+        : /firefox|fxios/i.test(ua)
+          ? "Firefox"
+          : /safari/i.test(ua)
+            ? "Safari"
+            : "Browser";
+  const platform = /android/i.test(ua)
+    ? "Android"
+    : /iphone|ipad|ipod/i.test(ua)
+      ? "iOS"
+      : /windows/i.test(ua)
+        ? "Windows"
+        : /macintosh|mac os/i.test(ua)
+          ? "macOS"
+          : /linux/i.test(ua)
+            ? "Linux"
+            : "";
+  return platform ? `${browser} on ${platform}` : browser;
+}
+
+function deviceFields(): { deviceId: string; deviceName: string } {
+  return { deviceId: getDeviceId(), deviceName: getDeviceName() };
+}
+
+export interface SessionInfo {
+  id: string;
+  deviceName: string;
+  createdAt?: string;
+  lastSeenAt?: string;
+  current: boolean;
 }
 
 export const OFFLINE_MESSAGE =
@@ -132,7 +193,7 @@ async function request<T = unknown>(
     const msg =
       (data && !Array.isArray(data) && (str(data.message) || str(data.error))) ||
       `Something went wrong (${res.status}). Please try again.`;
-    throw new ApiError(msg, res.status);
+    throw new ApiError(msg, res.status, false, data);
   }
   return data as T;
 }
@@ -469,16 +530,52 @@ function normalizeAuth(data: unknown): AuthResult {
 export const api = {
   async register(input: { name: string; username?: string; email: string; password: string }) {
     return normalizeAuth(
-      await request("/api/auth/register", { method: "POST", body: input, auth: false }),
+      await request("/api/auth/register", {
+        method: "POST",
+        body: { ...input, ...deviceFields() },
+        auth: false,
+      }),
     );
   },
   async login(input: { email: string; password: string }) {
     return normalizeAuth(
-      await request("/api/auth/login", { method: "POST", body: input, auth: false }),
+      await request("/api/auth/login", {
+        method: "POST",
+        body: { ...input, ...deviceFields() },
+        auth: false,
+      }),
     );
   },
   async demo() {
-    return normalizeAuth(await request("/api/auth/demo", { method: "POST", body: {}, auth: false }));
+    return normalizeAuth(
+      await request("/api/auth/demo", { method: "POST", body: { ...deviceFields() }, auth: false }),
+    );
+  },
+  /* Phase 5 sessions. serverLogout reads the token synchronously (request
+     builds headers before the first await), so callers may clear the local
+     session immediately after calling it. */
+  async serverLogout(): Promise<void> {
+    await request("/api/auth/logout", { method: "POST", body: {} });
+  },
+  async sessions(): Promise<SessionInfo[]> {
+    const data = await request("/api/auth/sessions");
+    const o = isObj(data) ? data : {};
+    return arr(o.sessions ?? data).map((item) => {
+      const so = isObj(item) ? item : {};
+      return {
+        id: String(so.id ?? so._id ?? ""),
+        deviceName: str(so.deviceName) || "Unknown device",
+        createdAt: str(so.createdAt),
+        lastSeenAt: str(so.lastSeenAt),
+        current: Boolean(so.current),
+      };
+    }).filter((item) => item.id);
+  },
+  async revokeSession(id: string): Promise<void> {
+    await request(`/api/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+  },
+  async logoutOthers(): Promise<void> {
+    await request("/api/auth/logout-others", { method: "POST", body: {} });
   },
   async me(): Promise<User> {
     const data = await request("/api/auth/me");
