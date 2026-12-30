@@ -169,10 +169,24 @@ export const OFFLINE_MESSAGE =
 
 type Json = Record<string, unknown>;
 
+/* Short-lived GET cache: revisiting a page within 20s renders instantly
+   instead of showing a skeleton again. Mutations clear it; live surfaces
+   (messages, notifications, stories, revision) are never cached. */
+const getCache = new Map<string, { at: number; data: unknown }>();
+const CACHE_TTL_MS = 20_000;
+const NO_CACHE = /(messages|conversations|notifications|stories|revision|doubts)/;
+
 async function request<T = unknown>(
   path: string,
   options: { method?: string; body?: unknown; auth?: boolean } = {},
 ): Promise<T> {
+  const method = options.method || "GET";
+  const cacheKey = method === "GET" && !NO_CACHE.test(path) ? `${getToken() || "guest"}:${path}` : null;
+  if (cacheKey) {
+    const hit = getCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.data as T;
+  }
+  if (method !== "GET") getCache.clear();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (options.auth !== false) {
     const token = getToken();
@@ -195,6 +209,7 @@ async function request<T = unknown>(
       `Something went wrong (${res.status}). Please try again.`;
     throw new ApiError(msg, res.status, false, data);
   }
+  if (cacheKey) getCache.set(cacheKey, { at: Date.now(), data });
   return data as T;
 }
 
@@ -243,7 +258,7 @@ function prettifySlug(slug: string): string {
     .join(" ");
 }
 function idOf(o: Json): string {
-  return String(o.id ?? o._id ?? o.slug ?? o.username ?? Math.random().toString(36).slice(2));
+  return String(o.id ?? o._id ?? o.slug ?? o.username ?? o.title ?? o.name ?? "item");
 }
 
 export function normalizeAuthor(raw: unknown): PostAuthor {
@@ -656,6 +671,10 @@ export const api = {
       method: "POST",
       body: {},
     });
+  },
+  async post(postId: string): Promise<Post> {
+    const data = await request(`/api/posts/${postId}`);
+    return normalizePost(unwrap(data, ["post"]));
   },
   async comments(postId: string): Promise<Comment[]> {
     const data = await request(`/api/posts/${postId}/comments`);

@@ -32,13 +32,13 @@ export function ComparisonCard({ item }: { item: Comparison }) {
     >
       <span className="grid grid-cols-2 text-center">
         <span className="bg-teal/15 px-3 py-4">
-          <span className="block truncate text-[16px] font-extrabold text-teal">{item.a}</span>
+          <span className="block break-words text-[16px] leading-snug font-extrabold text-teal">{item.a}</span>
         </span>
         <span className="relative bg-gold/15 px-3 py-4">
           <span className="absolute -left-3.5 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border-2 border-card bg-navy text-[10px] font-extrabold text-ink">
             VS
           </span>
-          <span className="block truncate text-[16px] font-extrabold text-gold">{item.b}</span>
+          <span className="block break-words text-[16px] leading-snug font-extrabold text-gold">{item.b}</span>
         </span>
       </span>
       <span className="block p-4">

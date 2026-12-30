@@ -10,9 +10,9 @@ import { Avatar, EmptyState, ErrorState, Loading } from "@/components/ui";
 type Period = "week" | "all";
 
 const PODIUM_STYLES = [
-  { ring: "border-gold/70", badge: "bg-gold text-[#3a2703]", label: "1st", height: "pb-8 pt-6" },
-  { ring: "border-slate-300/50", badge: "bg-slate-300 text-slate-900", label: "2nd", height: "pb-5 pt-5" },
-  { ring: "border-amber-600/60", badge: "bg-amber-600 text-white", label: "3rd", height: "pb-4 pt-5" },
+  { ring: "border-gold/70", badge: "bg-gold text-[#3a2703]", label: "1st", height: "pb-14 pt-9 min-h-[240px] ring-2 ring-gold/60 shadow-[0_18px_40px_rgba(251,191,36,0.18)]" },
+  { ring: "border-slate-300/50", badge: "bg-slate-300 text-slate-900", label: "2nd", height: "pb-6 pt-6 min-h-[196px]" },
+  { ring: "border-amber-600/60", badge: "bg-amber-600 text-white", label: "3rd", height: "pb-5 pt-6 min-h-[178px]" },
 ];
 
 export default function LeaderboardPage() {
@@ -140,7 +140,7 @@ export default function LeaderboardPage() {
                       name={entry.name}
                       username={entry.username}
                       avatarColor={entry.avatarColor}
-                      size={isFirst ? 64 : 52}
+                      size={isFirst ? 76 : 52}
                     />
                     <span className="mt-2.5 flex max-w-full items-center gap-1 text-sm font-extrabold">
                       <span className="truncate">{entry.name}</span>

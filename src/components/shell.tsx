@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
@@ -62,6 +62,15 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
   const pathname = usePathname() || "";
   const router = useRouter();
   const badges = useBadges(pathname, Boolean(user));
+  // Warm the main routes so tab switches feel instant (less skeleton time).
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      ["/home", "/learn", "/tech", "/explore", "/leaderboard", "/messages", "/notifications", "/settings"].forEach(
+        (href) => router.prefetch(href),
+      );
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [router]);
 
   if (checking || !user) {
     return (
@@ -165,6 +174,12 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
 
   return (
     <div className="mx-auto flex w-full max-w-6xl">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[90] focus:rounded-xl focus:bg-teal focus:px-4 focus:py-2.5 focus:font-extrabold focus:text-[#03211c]"
+      >
+        Skip to content
+      </a>
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col overflow-y-auto border-r border-line px-4 py-6 lg:flex">
         <Link href="/home" aria-label="Kovimera home" className="px-2">
@@ -236,7 +251,7 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
       </aside>
 
       {/* Content */}
-      <main className="min-w-0 flex-1 px-4 pb-28 pt-5 sm:px-6 lg:pb-12 lg:pt-8">
+      <main id="main-content" className="min-w-0 flex-1 px-4 pb-40 pt-5 sm:px-6 lg:pb-12 lg:pt-8">
         <div className={wide ? "mx-auto w-full max-w-3xl" : "mx-auto w-full max-w-2xl"}>{children}</div>
       </main>
 
@@ -298,10 +313,31 @@ function MobileItem({
   );
 }
 
-/** Top bar inside app pages on mobile: logo + revision, messages, notifications. */
+/** Top bar inside app pages on mobile: logo + revision, messages,
+ * notifications, and an avatar menu (Profile / Settings / Log out) so
+ * Settings is always one tap away on mobile (review fix). */
 export function MobileTopBar() {
   const pathname = usePathname() || "";
+  const router = useRouter();
+  const { user, logout } = useAuth();
   const badges = useBadges(pathname, true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    const onClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onClick);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onClick);
+    };
+  }, [menuOpen]);
+
   const items: { href: string; label: string; icon: IconName; badge: number }[] = [
     { href: "/revision", label: "Revision", icon: "refresh", badge: badges.revisionDue },
     { href: "/messages", label: "Messages", icon: "message", badge: badges.messages },
@@ -326,6 +362,51 @@ export function MobileTopBar() {
           )}
         </Link>
       ))}
+      {user && (
+        <div className="relative shrink-0" ref={menuRef}>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-label="Account menu"
+            className="grid h-10 w-10 place-items-center rounded-full active:scale-95"
+          >
+            <Avatar name={user.name} username={user.username} avatarUrl={user.avatarUrl} avatarColor={user.avatarColor} size={38} />
+          </button>
+          {menuOpen && (
+            <div
+              role="menu"
+              aria-label="Account"
+              className="pop-in absolute right-0 top-12 z-[60] w-56 overflow-hidden rounded-2xl border border-line-2 bg-card shadow-[0_24px_50px_rgba(0,0,0,0.5)]"
+            >
+              <div className="border-b border-line px-4 py-3">
+                <p className="truncate text-sm font-extrabold">{user.name}</p>
+                <p className="truncate text-xs font-semibold text-faint">
+                  @{user.username} · Level {user.level} · {user.xp.toLocaleString()} XP
+                </p>
+              </div>
+              <Link role="menuitem" href={`/profile/${user.username}`} onClick={() => setMenuOpen(false)}
+                className="flex min-h-12 items-center gap-3 px-4 py-3 text-sm font-bold text-muted transition hover:bg-card-2 hover:text-ink">
+                <Icon name="user" size={18} /> My profile
+              </Link>
+              <Link role="menuitem" href="/settings" onClick={() => setMenuOpen(false)}
+                className="flex min-h-12 items-center gap-3 px-4 py-3 text-sm font-bold text-muted transition hover:bg-card-2 hover:text-ink">
+                <Icon name="settings" size={18} /> Settings
+              </Link>
+              <Link role="menuitem" href="/leaderboard" onClick={() => setMenuOpen(false)}
+                className="flex min-h-12 items-center gap-3 px-4 py-3 text-sm font-bold text-muted transition hover:bg-card-2 hover:text-ink">
+                <Icon name="trophy" size={18} /> Leaderboard
+              </Link>
+              <button role="menuitem" type="button"
+                onClick={() => { setMenuOpen(false); logout(); router.replace("/"); }}
+                className="flex min-h-12 w-full items-center gap-3 border-t border-line px-4 py-3 text-left text-sm font-bold text-rose transition hover:bg-card-2">
+                <Icon name="logout" size={18} /> Log out
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

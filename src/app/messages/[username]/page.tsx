@@ -130,7 +130,7 @@ export default function ChatPage({ params }: { params: Promise<{ username: strin
           )}
         </header>
 
-        <div className="mt-4 flex-1">
+        <div className="mt-4 flex-1 pb-44 lg:pb-32">
           {messages === null ? (
             <Loading label="Loading conversation…" />
           ) : error ? (
@@ -177,7 +177,7 @@ export default function ChatPage({ params }: { params: Promise<{ username: strin
                   </div>
                 </div>
               ))}
-              <div ref={bottomRef} />
+              <div ref={bottomRef} className="scroll-mb-56 lg:scroll-mb-40" aria-hidden="true" />
             </div>
           )}
         </div>
@@ -193,7 +193,7 @@ export default function ChatPage({ params }: { params: Promise<{ username: strin
             e.preventDefault();
             send(text);
           }}
-          className="sticky bottom-[92px] mt-4 flex gap-2 lg:bottom-4"
+          className="sticky bottom-[100px] z-10 mt-4 flex gap-2 lg:bottom-4"
         >
           <label className="sr-only" htmlFor="chat-input">
             Message {other?.name || username}

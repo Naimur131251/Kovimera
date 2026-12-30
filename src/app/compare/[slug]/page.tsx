@@ -66,13 +66,13 @@ export default function ComparisonPage({ params }: { params: Promise<{ slug: str
             {/* A vs B header */}
             <div className="mt-5 grid grid-cols-2 overflow-hidden rounded-[20px] border border-line text-center">
               <div className="bg-teal/15 px-3 py-4">
-                <p className="truncate text-[18px] font-extrabold text-teal">{item.a}</p>
+                <p className="break-words text-[18px] leading-snug font-extrabold text-teal">{item.a}</p>
               </div>
               <div className="relative bg-gold/15 px-3 py-4">
                 <span className="absolute -left-3.5 top-1/2 z-10 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border-2 border-card bg-navy text-[10px] font-extrabold">
                   VS
                 </span>
-                <p className="truncate text-[18px] font-extrabold text-gold">{item.b}</p>
+                <p className="break-words text-[18px] leading-snug font-extrabold text-gold">{item.b}</p>
               </div>
             </div>
 

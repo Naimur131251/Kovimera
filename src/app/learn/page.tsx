@@ -135,8 +135,8 @@ export default function LearnPage() {
               <div className="flex items-center gap-3">
                 <Logo size={40} />
                 <div className="min-w-0">
-                  <h2 className="truncate text-[17.5px] font-extrabold">{activeTrack || data.trackTitle}</h2>
-                  <p className="truncate text-[13px] text-muted">
+                  <h2 className="break-words text-[17.5px] font-extrabold leading-snug">{activeTrack || data.trackTitle}</h2>
+                  <p className="line-clamp-2 break-words text-[13px] leading-snug text-muted">
                     {data.trackSubtitle || "Suggested track · Beginner → Pro"}
                   </p>
                 </div>
@@ -322,8 +322,8 @@ function StatPill({
   label: string;
 }) {
   return (
-    <div className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-card px-2 py-3">
-      <Icon name={icon} size={22} className={iconClass} />
+    <div className="flex min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden rounded-2xl border border-line bg-card px-2 py-3">
+      <Icon name={icon} size={22} className={`${iconClass} shrink-0`} />
       <span className="min-w-0 leading-tight">
         <span className="block truncate text-[15px] font-extrabold">{value}</span>
         <span className="block truncate text-[10px] font-bold uppercase tracking-wider text-faint">{label}</span>

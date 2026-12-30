@@ -66,7 +66,7 @@ function arr(v: unknown): unknown[] {
   return Array.isArray(v) ? v : [];
 }
 function idOf(o: Json): string {
-  return String(o.id ?? o._id ?? o.slug ?? o.username ?? Math.random().toString(36).slice(2));
+  return String(o.id ?? o._id ?? o.slug ?? o.username ?? o.title ?? o.name ?? "item");
 }
 
 /* ---------- shared shapes ---------- */

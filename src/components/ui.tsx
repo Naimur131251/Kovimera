@@ -411,7 +411,13 @@ export function PostCard({ post, currentUsername }: { post: Post; currentUsernam
         )}
       </div>
 
-      {post.title && <h3 className="mt-3 text-[16px] font-extrabold leading-snug">{post.title}</h3>}
+      {post.title && (
+        <h3 className="mt-3 text-[16px] font-extrabold leading-snug">
+          <Link href={`/post/${post.id}`} className="hover:text-teal focus-visible:text-teal">
+            {post.title}
+          </Link>
+        </h3>
+      )}
       <p className="mt-2 whitespace-pre-wrap text-[14.5px] leading-relaxed text-[#e6eefb]">{post.body}</p>
 
       {post.link && (

@@ -9,10 +9,10 @@
   --color-line-2: rgba(148, 190, 233, 0.28);
   --color-ink: #f2f7ff;
   --color-muted: #9db4d0;
-  --color-faint: #6f87a6;
+  --color-faint: #93aacd;
   --color-teal: #2dd4bf;
   --color-teal-dark: #0d9488;
-  --color-gold: #fbbf24;
+  --color-gold: #fcd34d;
   --color-gold-dark: #f59e0b;
   --color-rose: #fb7185;
   --color-mint: #34d399;
@@ -55,16 +55,19 @@ button:disabled {
 
 @keyframes fade-up {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    opacity: 0.4;
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
+/* fill backwards only: a retained transform would trap position:fixed
+   dialogs inside the page (story viewer bug). Final state is natural
+   full opacity with no transform. */
 .fade-up {
-  animation: fade-up 0.28s ease both;
+  animation: fade-up 0.16s ease-out backwards;
 }
 
 @keyframes pulse-ring {
@@ -153,12 +156,12 @@ button:disabled {
   60% { opacity: 1; transform: scale(1.02); }
   100% { opacity: 1; transform: none; }
 }
-.pop-in { animation: pop-in 0.28s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+.pop-in { animation: pop-in 0.22s cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
 @keyframes sheet-up {
   from { opacity: 0; transform: translateY(24px); }
   to { opacity: 1; transform: none; }
 }
-.sheet-up { animation: sheet-up 0.3s ease-out both; }
+.sheet-up { animation: sheet-up 0.22s ease-out backwards; }
 @media (prefers-reduced-motion: reduce) {
   .pop-in, .sheet-up { animation: none; }
 }

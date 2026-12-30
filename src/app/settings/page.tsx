@@ -250,12 +250,15 @@ function PushSection() {
   const copy: Record<string, string> = {
     loading: "Checking this device…",
     unsupported: "This browser does not support push notifications. Installing Kovimera to your home screen may help.",
-    "not-configured": "Reminders are not switched on for this server yet. Everything else works as normal.",
+    "not-configured": "Revision and streak reminders will appear here when they are ready for your device.",
     denied: "Notifications are blocked for Kovimera in your browser settings. Allow them there to get reminders.",
     subscribed: "On — you will get revision-due and streak reminders on this device.",
     unsubscribed: "Off — turn on to get revision-due and streak reminders on this device.",
   };
 
+  // Until push is configured on the server (VAPID keys), keep this section
+  // hidden entirely so Settings never looks unfinished.
+  if (state === "loading" || state === "not-configured" || state === "unsupported") return null;
   return (
     <div className="mt-8 rounded-[20px] border border-line bg-card p-5">
       <h2 className="flex items-center gap-2 font-extrabold">

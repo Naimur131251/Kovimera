@@ -129,8 +129,8 @@ export default function TechPage() {
                     {track.slug === "html" ? "</>" : track.name.slice(0, 2).toUpperCase()}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-[18px] font-extrabold">{track.name} Track</h2>
-                    <p className="truncate text-[13px] text-muted">
+                    <h2 className="break-words text-[18px] font-extrabold leading-snug">{track.name} Track</h2>
+                    <p className="line-clamp-2 break-words text-[13px] leading-snug text-muted">
                       {track.description || "Watch · Exam · Cheat sheet, one topic at a time"}
                     </p>
                   </div>

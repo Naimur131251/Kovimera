@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { config } from "@/lib/config";
 import { AuthProvider } from "@/lib/auth";
-import { Splash } from "@/components/splash";
 import { PwaManager } from "@/components/pwa";
 import "./globals.css";
 
@@ -47,7 +46,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="min-h-dvh antialiased">
         <AuthProvider>
-          <Splash />
           <PwaManager />
           {children}
         </AuthProvider>

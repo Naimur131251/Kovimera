@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { Story } from "@/lib/types";
@@ -181,6 +182,11 @@ function StoryComposer({
   const [bg, setBg] = useState(storyBackgrounds[0].key);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   async function post() {
     if (!text.trim() || busy) return;
@@ -194,7 +200,10 @@ function StoryComposer({
     }
   }
 
-  return (
+  // Portal to <body>: a transformed ancestor (page fade-in) would otherwise
+  // become the containing block for position:fixed and push the dialog
+  // off-screen (the invisible story viewer bug).
+  return createPortal(
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Create story">
       <div className="sheet-up w-full max-w-md rounded-t-[24px] border border-line bg-card p-5 sm:rounded-[24px]">
         <div className="flex items-center gap-3">
@@ -253,7 +262,8 @@ function StoryComposer({
           {busy ? "Posting…" : "Post story"}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -335,7 +345,7 @@ function StoryViewer({
   );
   const authorPos = authorStories.findIndex((s) => s.id === story.id);
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`${story.author.name}'s story`}>
       <div
         className="pop-in relative flex h-full w-full max-w-md flex-col overflow-hidden sm:h-[86dvh] sm:rounded-[26px]"
@@ -365,7 +375,7 @@ function StoryViewer({
               {timeAgo(story.createdAt)} ago
             </p>
           </div>
-          <button onClick={onClose} aria-label="Close stories" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black/25 text-white active:scale-95">
+          <button onClick={onClose} autoFocus aria-label="Close stories" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black/25 text-white active:scale-95">
             <Icon name="x" size={19} />
           </button>
         </div>
@@ -391,6 +401,7 @@ function StoryViewer({
           Tap right for next · left for previous
         </p>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

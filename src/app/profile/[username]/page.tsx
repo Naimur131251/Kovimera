@@ -1,11 +1,12 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { config } from "@/lib/config";
-import type { Profile } from "@/lib/types";
+import type { Profile, ProfileProject } from "@/lib/types";
 import { Icon, VerifiedBadge } from "@/components/icons";
 import { AppShell } from "@/components/shell";
 import {
@@ -32,6 +33,13 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
   const [endorseText, setEndorseText] = useState("");
   const [endorsing, setEndorsing] = useState(false);
   const [endorseNote, setEndorseNote] = useState("");
+  const [selectedProject, setSelectedProject] = useState<ProfileProject | null>(null);
+  useEffect(() => {
+    if (!selectedProject) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedProject(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedProject]);
 
   const load = useCallback(() => {
     api
@@ -334,10 +342,12 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
               <div className="space-y-3.5">
                 {profile.projects.map((project) => (
                   <article key={project.id} className="overflow-hidden rounded-[20px] border border-line bg-card">
-                    <div
-                      className="grid h-[110px] place-items-center"
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProject(project)}
+                      aria-label={`View project: ${project.title}`}
+                      className="grid h-[110px] w-full place-items-center transition hover:brightness-125"
                       style={{ background: "linear-gradient(140deg,#12315e,#0b3d3a)" }}
-                      aria-hidden="true"
                     >
                       <span className="flex items-end gap-1.5">
                         {[26, 42, 58, 74].map((h, i) => (
@@ -349,9 +359,13 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
                         ))}
                         <span className="mb-14 ml-1 h-4 w-4 rounded-full bg-gold shadow-[0_0_18px_rgba(251,191,36,0.8)]" />
                       </span>
-                    </div>
+                    </button>
                     <div className="p-4 sm:p-5">
-                      <h3 className="text-[16.5px] font-extrabold">{project.title}</h3>
+                      <h3 className="text-[16.5px] font-extrabold">
+                        <button type="button" onClick={() => setSelectedProject(project)} className="text-left hover:text-teal focus-visible:text-teal">
+                          {project.title}
+                        </button>
+                      </h3>
                       {project.body && (
                         <p className="mt-1.5 whitespace-pre-wrap text-[13.5px] leading-relaxed text-muted">
                           {project.body}
@@ -564,6 +578,75 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
           </>
         ) : null}
       </div>
+      {selectedProject &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70] flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Project: ${selectedProject.title}`}
+            onClick={() => setSelectedProject(null)}
+          >
+            <div
+              className="sheet-up max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[24px] border border-line bg-card p-5 sm:rounded-[24px] sm:p-6"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start gap-3">
+                <h2 className="min-w-0 flex-1 break-words text-[19px] font-extrabold leading-snug">
+                  {selectedProject.title}
+                </h2>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setSelectedProject(null)}
+                  aria-label="Close project details"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line active:scale-95"
+                >
+                  <Icon name="x" size={18} />
+                </button>
+              </div>
+              {profile && (
+                <p className="mt-1 text-[13px] font-semibold text-faint">
+                  Project proof by {profile.user.name}
+                  {selectedProject.verified ? " · Verified project ✓" : ""}
+                </p>
+              )}
+              {selectedProject.body && (
+                <p className="mt-3 whitespace-pre-wrap text-[14.5px] leading-relaxed text-[#e6eefb]">
+                  {selectedProject.body}
+                </p>
+              )}
+              {selectedProject.tags.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {selectedProject.tags.map((t) => (
+                    <Chip key={t}>{t}</Chip>
+                  ))}
+                </div>
+              )}
+              {(selectedProject.liveUrl || selectedProject.codeUrl) ? (
+                <div className="mt-5 flex gap-2.5">
+                  {selectedProject.liveUrl && (
+                    <a href={selectedProject.liveUrl} target="_blank" rel="noopener noreferrer"
+                      className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-teal to-teal-dark px-4 py-2.5 text-sm font-extrabold text-[#03211c] active:scale-[0.98]">
+                      <Icon name="external" size={16} /> Live demo
+                    </a>
+                  )}
+                  {selectedProject.codeUrl && (
+                    <a href={selectedProject.codeUrl} target="_blank" rel="noopener noreferrer"
+                      className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line-2 px-4 py-2.5 text-sm font-extrabold active:scale-[0.98]">
+                      <Icon name="code" size={16} /> View code
+                    </a>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-5 rounded-2xl border border-line bg-navy/50 px-4 py-3 text-[13px] font-semibold text-muted">
+                  No live or code link shared for this project yet.
+                </p>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </AppShell>
   );
 }
