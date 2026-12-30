@@ -1,0 +1,439 @@
+"use client";
+
+import { use, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { api, ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { config } from "@/lib/config";
+import type { Profile } from "@/lib/types";
+import { Icon, VerifiedBadge } from "@/components/icons";
+import { AppShell } from "@/components/shell";
+import {
+  Avatar,
+  Chip,
+  EmptyState,
+  ErrorState,
+  FollowButton,
+  Loading,
+  PostCard,
+  ProgressBar,
+} from "@/components/ui";
+
+export default function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
+  const { username } = use(params);
+  const { user: me } = useAuth();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const load = useCallback(() => {
+    api
+      .profile(username)
+      .then(setProfile)
+      .catch((e: unknown) =>
+        setError(
+          e instanceof ApiError
+            ? e.status === 404
+              ? `We couldn't find a learner called “${username}”. Check the link and try again.`
+              : e.message
+            : "Could not load this profile. Please try again.",
+        ),
+      );
+  }, [username]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function copyProfileLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  const user = profile?.user;
+  const isMine = Boolean(me && user && me.username === user.username);
+  const profileUrl =
+    typeof window !== "undefined" ? window.location.href : `/profile/${username}`;
+  const linkedInShare = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(profileUrl)}`;
+  const joinedLabel = user?.joinedAt
+    ? new Date(user.joinedAt).toLocaleDateString(undefined, { month: "short", year: "numeric" })
+    : null;
+  const maxStreakDay = Math.max(...(profile?.streakDays.length ? profile.streakDays : [1]), 1);
+
+  return (
+    <AppShell>
+      <div className="fade-up">
+        {profile === null && !error ? (
+          <Loading label="Loading verified portfolio…" />
+        ) : error ? (
+          <>
+            <ErrorState message={error} onRetry={() => { setError(""); setProfile(null); load(); }} />
+            <p className="mt-4 text-center">
+              <Link href="/explore" className="text-sm font-extrabold text-teal">
+                Find learners in Explore →
+              </Link>
+            </p>
+          </>
+        ) : profile && user ? (
+          <>
+            {/* Cover */}
+            <div
+              className="relative -mx-4 -mt-5 h-32 overflow-hidden sm:-mx-6 lg:-mt-8 lg:rounded-b-[26px]"
+              style={{ background: "linear-gradient(130deg,#0b1f3a,#155e8a 55%,#0d9488)" }}
+              aria-hidden="true"
+            >
+              <svg viewBox="0 0 390 128" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+                <rect x="238" y="86" width="34" height="34" rx="9" fill="rgba(45,212,191,.35)" />
+                <rect x="282" y="56" width="34" height="34" rx="9" fill="rgba(45,212,191,.55)" />
+                <rect x="326" y="26" width="34" height="34" rx="9" fill="rgba(45,212,191,.85)" />
+                <circle cx="372" cy="18" r="8" fill="#FBBF24" />
+                <circle cx="52" cy="30" r="46" fill="rgba(255,255,255,.06)" />
+                <circle cx="150" cy="112" r="60" fill="rgba(255,255,255,.05)" />
+              </svg>
+              <div className="absolute right-3.5 top-3.5 flex gap-2">
+                <button
+                  onClick={copyProfileLink}
+                  aria-label="Copy profile link"
+                  className="grid h-10 w-10 place-items-center rounded-full bg-[rgba(5,13,26,0.55)] text-white backdrop-blur active:scale-95"
+                >
+                  <Icon name={copied ? "check" : "share"} size={19} />
+                </button>
+                {isMine && (
+                  <Link
+                    href="/settings"
+                    aria-label="Settings"
+                    className="grid h-10 w-10 place-items-center rounded-full bg-[rgba(5,13,26,0.55)] text-white backdrop-blur active:scale-95"
+                  >
+                    <Icon name="settings" size={19} />
+                  </Link>
+                )}
+              </div>
+            </div>
+            {copied && (
+              <p className="mt-3 rounded-2xl border border-teal/40 bg-teal/10 px-4 py-2.5 text-center text-sm font-bold text-teal" role="status">
+                Profile link copied — share your proof anywhere.
+              </p>
+            )}
+
+            {/* Identity */}
+            <div className="relative z-10 -mt-11 flex items-end gap-3.5">
+              <span className="rounded-full border-4 border-navy shadow-[0_12px_28px_rgba(0,0,0,0.45)]">
+                <Avatar name={user.name} username={user.username} avatarUrl={user.avatarUrl} avatarColor={user.avatarColor} size={84} />
+              </span>
+              <div className="ml-auto pb-1">
+                {isMine ? (
+                  <Link
+                    href="/settings"
+                    className="inline-block rounded-xl border border-line-2 bg-[rgba(148,190,233,0.1)] px-4 py-2.5 text-sm font-extrabold active:scale-95"
+                  >
+                    Edit profile
+                  </Link>
+                ) : (
+                  <FollowButton
+                    username={user.username}
+                    initialFollowing={user.isFollowing}
+                    className="px-5 py-2.5 text-sm"
+                  />
+                )}
+              </div>
+            </div>
+
+            <h1 className="mt-3 text-[23px] font-extrabold tracking-tight">
+              {user.name}
+              {user.verified && <VerifiedBadge size={20} />}
+            </h1>
+            <p className="mt-0.5 text-[14.5px] font-bold text-teal">
+              {user.headline || user.targetRole || `Level ${user.level} learner`}
+              {user.headline && user.targetRole ? ` · ${user.targetRole}` : ""}
+              {` · Level ${user.level}`}
+            </p>
+            {user.bio && <p className="mt-2.5 whitespace-pre-wrap text-sm leading-[1.6] text-[#cfdff3]">{user.bio}</p>}
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] font-bold text-faint">
+              {user.location && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Icon name="pin" size={15} /> {user.location}
+                </span>
+              )}
+              {joinedLabel && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Icon name="calendar" size={15} /> Joined {joinedLabel}
+                </span>
+              )}
+              {user.targetRole && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Icon name="target" size={15} /> {user.targetRole}
+                </span>
+              )}
+            </div>
+
+            {/* Stats */}
+            <div className="mt-4 flex rounded-[18px] border border-line bg-card px-1.5 py-3.5">
+              {[
+                [user.followers.toLocaleString(), "Followers"],
+                [user.following.toLocaleString(), "Following"],
+                [user.xp.toLocaleString(), "XP"],
+                [`${user.streak} 🔥`, "Day streak"],
+              ].map(([value, label]) => (
+                <div key={label} className="flex-1 text-center">
+                  <b className="block text-[17.5px]">{value}</b>
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-faint">{label}</span>
+                </div>
+              ))}
+            </div>
+
+            <a
+              href={linkedInShare}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3.5 flex min-h-13 w-full items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 text-[15px] font-extrabold text-white shadow-[0_12px_26px_rgba(10,102,194,0.35)] transition active:scale-[0.98]"
+              style={{ background: "linear-gradient(135deg,#0a66c2,#0958a6)" }}
+            >
+              <span className="grid h-[21px] w-[21px] place-items-center rounded-[5px] bg-white text-[12.5px] font-black text-[#0a66c2]">
+                in
+              </span>
+              Share verified portfolio to LinkedIn
+            </a>
+
+            <div className="mt-3.5 flex items-center gap-3 rounded-2xl border border-teal/40 bg-teal/10 px-4 py-3.5">
+              <Icon name="shield" size={26} className="shrink-0 text-teal" />
+              <p className="text-[13px] leading-relaxed text-[#d9f6f0]">
+                <b className="text-teal">Verified by {config.name}.</b> Each skill below was proven
+                with an assessment and a shipped project — checked, scored and dated.
+              </p>
+            </div>
+
+            {/* Verified skills */}
+            <h2 className="mb-3 mt-7 text-[16.5px] font-extrabold">Verified skills</h2>
+            {profile.skills.length === 0 ? (
+              <EmptyState
+                title="No verified skills yet"
+                body={
+                  isMine
+                    ? "Finish your first lesson and pass its quiz — your first verified skill will appear here."
+                    : "This learner is still on their first steps. Check back soon."
+                }
+                action={
+                  isMine ? (
+                    <Link
+                      href="/learn"
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-teal to-teal-dark px-5 py-3 text-sm font-extrabold text-[#03211c] active:scale-95"
+                    >
+                      Start learning <Icon name="arrowRight" size={16} />
+                    </Link>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <div className="rounded-[20px] border border-line bg-card px-4 py-1">
+                {profile.skills.map((skill) => (
+                  <div key={skill.name} className="flex items-center gap-3 border-b border-line py-3.5 last:border-b-0">
+                    <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full border border-teal/45 bg-teal/15 text-teal">
+                      <Icon name="check" size={17} className="[stroke-width:3]" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <b className="text-[15px]">{skill.name}</b>
+                        <span className="ml-auto text-[15px] font-extrabold text-teal">{skill.score}%</span>
+                      </div>
+                      <p className="mt-0.5 text-xs font-bold text-faint">
+                        {skill.detail || "Assessment + project"}
+                        {skill.verifiedAt
+                          ? ` · Verified ${new Date(skill.verifiedAt).toLocaleDateString(undefined, { month: "short", year: "numeric" })}`
+                          : ""}
+                      </p>
+                      <div className="mt-2">
+                        <ProgressBar percent={skill.score} />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* What I can do */}
+            {profile.canDo.length > 0 && (
+              <>
+                <h2 className="mb-3 mt-7 text-[16.5px] font-extrabold">What I can do</h2>
+                <div className="rounded-[20px] border border-line bg-card px-4 py-1.5">
+                  <ul>
+                    {profile.canDo.map((item) => (
+                      <li
+                        key={item}
+                        className="flex items-start gap-3 border-b border-line py-2.5 text-[14.5px] leading-relaxed text-[#e2ecfa] last:border-b-0"
+                      >
+                        <span className="mt-0.5 grid h-[23px] w-[23px] shrink-0 place-items-center rounded-full bg-teal text-[#03211c]">
+                          <Icon name="check" size={13} className="[stroke-width:3.4]" />
+                        </span>
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </>
+            )}
+
+            {/* Projects */}
+            <h2 className="mb-3 mt-7 text-[16.5px] font-extrabold">Project proof</h2>
+            {profile.projects.length === 0 ? (
+              <EmptyState
+                title="No projects shared yet"
+                body={
+                  isMine
+                    ? "Ship something small and share it — project proof is what makes your portfolio believable."
+                    : "Projects this learner ships will appear here as proof."
+                }
+                action={
+                  isMine ? (
+                    <Link
+                      href="/create"
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-teal to-teal-dark px-5 py-3 text-sm font-extrabold text-[#03211c] active:scale-95"
+                    >
+                      Share a project <Icon name="arrowRight" size={16} />
+                    </Link>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <div className="space-y-3.5">
+                {profile.projects.map((project) => (
+                  <article key={project.id} className="overflow-hidden rounded-[20px] border border-line bg-card">
+                    <div
+                      className="grid h-[110px] place-items-center"
+                      style={{ background: "linear-gradient(140deg,#12315e,#0b3d3a)" }}
+                      aria-hidden="true"
+                    >
+                      <span className="flex items-end gap-1.5">
+                        {[26, 42, 58, 74].map((h, i) => (
+                          <span
+                            key={i}
+                            className="w-9 rounded-t-lg border border-teal/50 bg-teal/30"
+                            style={{ height: h }}
+                          />
+                        ))}
+                        <span className="mb-14 ml-1 h-4 w-4 rounded-full bg-gold shadow-[0_0_18px_rgba(251,191,36,0.8)]" />
+                      </span>
+                    </div>
+                    <div className="p-4 sm:p-5">
+                      <h3 className="text-[16.5px] font-extrabold">{project.title}</h3>
+                      {project.body && (
+                        <p className="mt-1.5 whitespace-pre-wrap text-[13.5px] leading-relaxed text-muted">
+                          {project.body}
+                        </p>
+                      )}
+                      {(project.tags.length > 0 || project.verified) && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {project.tags.map((t) => (
+                            <Chip key={t}>{t}</Chip>
+                          ))}
+                          {project.verified && <Chip tone="gold">Verified project ✓</Chip>}
+                        </div>
+                      )}
+                      {(project.liveUrl || project.codeUrl) && (
+                        <div className="mt-3.5 flex gap-2.5">
+                          {project.liveUrl && (
+                            <a
+                              href={project.liveUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-teal to-teal-dark px-4 py-2.5 text-sm font-extrabold text-[#03211c] active:scale-[0.98]"
+                            >
+                              <Icon name="external" size={16} /> Live demo
+                            </a>
+                          )}
+                          {project.codeUrl && (
+                            <a
+                              href={project.codeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line-2 bg-[rgba(148,190,233,0.1)] px-4 py-2.5 text-sm font-extrabold active:scale-[0.98]"
+                            >
+                              <Icon name="code" size={16} /> View code
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            {/* Consistency */}
+            <h2 className="mb-3 mt-7 text-[16.5px] font-extrabold">Consistency</h2>
+            <div className="rounded-[20px] border border-line bg-card p-5">
+              <div className="flex items-center gap-2.5">
+                <Icon name="flame" size={22} className="text-[#fb923c]" />
+                <b className="text-[17px]">{user.streak}-day streak</b>
+                {profile.activeDays !== undefined && (
+                  <span className="text-[13px] text-muted">· {profile.activeDays} active days total</span>
+                )}
+              </div>
+              {profile.streakDays.length > 0 ? (
+                <>
+                  <div className="mt-4 flex h-[78px] items-end gap-1.5" aria-hidden="true">
+                    {profile.streakDays.slice(-14).map((xp, i) => (
+                      <span
+                        key={i}
+                        className={`min-h-2 flex-1 rounded-t ${
+                          xp > 0
+                            ? "bg-gradient-to-b from-[#fb923c] to-[#fb923c]/30"
+                            : "bg-[rgba(148,190,233,0.18)]"
+                        }`}
+                        style={{ height: `${xp > 0 ? Math.max(12, (xp / maxStreakDay) * 100) : 10}%` }}
+                      />
+                    ))}
+                  </div>
+                  <div className="mt-2 flex justify-between text-[11px] font-bold text-faint">
+                    <span>2 weeks ago</span>
+                    <span>XP per day</span>
+                    <span>Today</span>
+                  </div>
+                </>
+              ) : (
+                <p className="mt-3 text-sm text-muted">
+                  Daily activity will chart here as learning happens.
+                </p>
+              )}
+            </div>
+
+            {/* Their posts */}
+            <h2 className="mb-3 mt-7 text-[16.5px] font-extrabold">
+              {isMine ? "Your posts" : `Posts by ${user.name.split(" ")[0]}`}
+            </h2>
+            {profile.posts.length === 0 ? (
+              <EmptyState
+                title="No posts yet"
+                body={
+                  isMine
+                    ? "Share a project, a milestone or a question — learning in public keeps you consistent."
+                    : "When this learner shares proof, it will appear here."
+                }
+                action={
+                  isMine ? (
+                    <Link
+                      href="/create"
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-teal to-teal-dark px-5 py-3 text-sm font-extrabold text-[#03211c] active:scale-95"
+                    >
+                      Create your first post <Icon name="arrowRight" size={16} />
+                    </Link>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <div className="space-y-3.5">
+                {profile.posts.map((post) => (
+                  <PostCard key={post.id} post={post} currentUsername={me?.username} />
+                ))}
+              </div>
+            )}
+          </>
+        ) : null}
+      </div>
+    </AppShell>
+  );
+}
