@@ -18,6 +18,7 @@ const phase3Entries = [
   { href: "/interview", label: "Interview Practice", hint: "Mock questions, model answers", icon: "briefcase" as const, gradient: "linear-gradient(140deg,#1d4ed8,#7c3aed)" },
   { href: "/assessments", label: "Assessments", hint: "Prove a skill, earn a certificate", icon: "award" as const, gradient: "linear-gradient(140deg,#b45309,#fbbf24)" },
   { href: "/talent", label: "Talent", hint: "Verified learners, ready to hire", icon: "search" as const, gradient: "linear-gradient(140deg,#065f46,#155e8a)" },
+  { href: "/leaderboard", label: "Leaderboard", hint: "Top learners by XP this week", icon: "trophy" as const, gradient: "linear-gradient(140deg,#b45309,#fbbf24)" },
 ];
 
 const topics = [

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { config } from "@/lib/config";
 import { AuthProvider } from "@/lib/auth";
 import { Splash } from "@/components/splash";
+import { PwaManager } from "@/components/pwa";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,6 +12,8 @@ export const metadata: Metadata = {
     template: `%s · ${config.name}`,
   },
   description: config.description,
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: config.name },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -45,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh antialiased">
         <AuthProvider>
           <Splash />
+          <PwaManager />
           {children}
         </AuthProvider>
       </body>

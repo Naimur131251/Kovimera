@@ -100,8 +100,13 @@ export default function LessonPage({ params }: { params: Promise<{ slug: string 
         lesson.xp,
         lesson.completed,
       );
+      if (res.queued) {
+        setCompleteError(
+          "You are offline — this lesson is saved on your device and will sync automatically when you are back online. Your XP will be added then.",
+        );
+      }
       setResult({
-        xpEarned: res.xpEarned || lesson.xp,
+        xpEarned: res.queued ? 0 : res.xpEarned || lesson.xp,
         score: res.score ?? localScore,
         nextSlug: res.nextLesson?.slug || lesson.nextLesson?.slug,
         nextTitle: res.nextLesson?.title || lesson.nextLesson?.title,

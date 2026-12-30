@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -9,6 +9,7 @@ import { Icon } from "@/components/icons";
 import { AppShell } from "@/components/shell";
 import { Avatar } from "@/components/ui";
 import type { User } from "@/lib/types";
+import { pushState, subscribePush, unsubscribePush, type PushState } from "@/lib/pwa";
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -178,6 +179,9 @@ function SettingsForm({ user }: { user: User }) {
           </button>
         </form>
 
+
+        <PushSection />
+
         <div className="mt-8 rounded-[20px] border border-line bg-card p-5">
           <h2 className="font-extrabold">Account</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted">
@@ -196,5 +200,90 @@ function SettingsForm({ user }: { user: User }) {
         </div>
       </div>
     </AppShell>
+  );
+}
+
+
+function PushSection() {
+  const [state, setState] = useState<PushState | "loading">("loading");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    pushState().then(setState).catch(() => setState("unsupported"));
+  }, []);
+
+  async function toggle() {
+    setBusy(true);
+    setNote("");
+    try {
+      setState(state === "subscribed" ? await unsubscribePush() : await subscribePush());
+    } catch {
+      setNote("Could not change notification settings. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendTest() {
+    setBusy(true);
+    setNote("");
+    try {
+      const res = await api.pushTest();
+      setNote(
+        res.sent > 0
+          ? "Test reminder sent — check your notifications."
+          : res.message || "No device received it yet. Turn reminders on first.",
+      );
+    } catch (err) {
+      setNote(err instanceof ApiError ? err.message : "Could not send a test reminder.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const copy: Record<string, string> = {
+    loading: "Checking this device…",
+    unsupported: "This browser does not support push notifications. Installing Kovimera to your home screen may help.",
+    "not-configured": "Reminders are not switched on for this server yet. Everything else works as normal.",
+    denied: "Notifications are blocked for Kovimera in your browser settings. Allow them there to get reminders.",
+    subscribed: "On — you will get revision-due and streak reminders on this device.",
+    unsubscribed: "Off — turn on to get revision-due and streak reminders on this device.",
+  };
+
+  return (
+    <div className="mt-8 rounded-[20px] border border-line bg-card p-5">
+      <h2 className="flex items-center gap-2 font-extrabold">
+        <Icon name="bell" size={18} /> Reminders
+      </h2>
+      <p className="mt-1 text-sm leading-relaxed text-muted">{copy[state]}</p>
+      {(state === "subscribed" || state === "unsubscribed") && (
+        <div className="mt-4 flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={toggle}
+            className={`flex min-h-12 items-center justify-center rounded-2xl px-5 py-3 font-extrabold transition active:scale-[0.98] disabled:opacity-60 ${
+              state === "subscribed"
+                ? "border border-line-2 text-muted"
+                : "bg-gradient-to-br from-teal to-teal-dark text-[#03211c]"
+            }`}
+          >
+            {busy ? "Working…" : state === "subscribed" ? "Turn off reminders" : "Turn on reminders"}
+          </button>
+          {state === "subscribed" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={sendTest}
+              className="flex min-h-12 items-center justify-center rounded-2xl border border-teal/40 bg-teal/10 px-5 py-3 font-extrabold text-teal transition active:scale-[0.98] disabled:opacity-60"
+            >
+              Send test reminder
+            </button>
+          )}
+        </div>
+      )}
+      {note && <p className="mt-3 text-sm font-semibold text-muted" role="status">{note}</p>}
+    </div>
   );
 }

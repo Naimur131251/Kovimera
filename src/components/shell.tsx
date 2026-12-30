@@ -74,6 +74,7 @@ export function AppShell({ children, wide = false }: { children: React.ReactNode
         { href: "/explore", label: "Explore", icon: "compass", match: (p) => p.startsWith("/explore") },
         { href: "/reels", label: "Reels", icon: "video", match: (p) => p.startsWith("/reels") },
         { href: "/live", label: "Live", icon: "radio", match: (p) => p.startsWith("/live") },
+        { href: "/leaderboard", label: "Leaderboard", icon: "trophy", match: (p) => p.startsWith("/leaderboard") },
       ],
     },
     {

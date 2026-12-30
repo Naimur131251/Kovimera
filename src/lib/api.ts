@@ -67,6 +67,32 @@ export function clearSession() {
   window.localStorage.removeItem(USER_KEY);
 }
 
+/* ---------- Phase 4: offline completion queue ---------- */
+export interface QueuedCompletion {
+  slug: string;
+  answers: number[];
+  score: number;
+  queuedAt: string;
+}
+const QUEUE_KEY = "kovimera_offline_queue";
+export function readOfflineQueue(): QueuedCompletion[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(QUEUE_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+export function queueOfflineCompletion(item: Omit<QueuedCompletion, "queuedAt">) {
+  const queue = readOfflineQueue().filter((q) => q.slug !== item.slug);
+  queue.push({ ...item, queuedAt: new Date().toISOString() });
+  window.localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+}
+export function writeOfflineQueue(queue: QueuedCompletion[]) {
+  window.localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+}
+
 export class ApiError extends Error {
   status: number;
   offline: boolean;
@@ -774,6 +800,26 @@ export const api = {
     lessonXp = 0,
     alreadyCompleted = false,
   ) {
+    try {
+      const res = await this.completeLessonOnline(slug, answers, score, lessonXp, alreadyCompleted);
+      return { ...res, queued: false };
+    } catch (e) {
+      // Offline: queue on this device; syncs automatically when back online.
+      if (e instanceof ApiError && e.offline) {
+        queueOfflineCompletion({ slug, answers, score: score ?? 100 });
+        return { xpEarned: 0, score, nextLesson: null, queued: true };
+      }
+      throw e;
+    }
+  },
+
+  async completeLessonOnline(
+    slug: string,
+    answers: number[],
+    score?: number,
+    lessonXp = 0,
+    alreadyCompleted = false,
+  ) {
     const data = await requestAny(
       [`/api/concepts/${slug}/complete`, `/api/lessons/${slug}/complete`],
       { method: "POST", body: { answers, score: score ?? 100 } },
@@ -1164,4 +1210,74 @@ export const api = {
     });
   },
 
+  /* ---------- Phase 4: leaderboard + push ---------- */
+  async leaderboard(period: "week" | "all"): Promise<{
+    period: string;
+    entries: LeaderboardEntry[];
+    me: LeaderboardEntry | null;
+    total: number;
+  }> {
+    const data = await request(`/api/leaderboard?period=${period}`);
+    const o = isObj(data) ? data : {};
+    const mapEntry = (raw: unknown): LeaderboardEntry => {
+      const e = isObj(raw) ? raw : {};
+      return {
+        rank: num(e.rank),
+        username: str(e.username) || "",
+        name: str(e.name) || "Learner",
+        avatarColor: str(e.avatarColor) || "#0ea5a4",
+        verified: Boolean(e.verified),
+        role: str(e.role) || "learner",
+        level: num(e.level, 1),
+        streak: num(e.streak),
+        xp: num(e.xp),
+        weekXp: num(e.weekXp),
+        score: num(e.score),
+        isMe: Boolean(e.isMe),
+      };
+    };
+    return {
+      period: str(o.period) || period,
+      entries: arr(o.entries).map(mapEntry),
+      me: o.me ? mapEntry(o.me) : null,
+      total: num(o.total),
+    };
+  },
+  async pushConfig(): Promise<{ enabled: boolean; publicKey: string }> {
+    const data = await request("/api/push/config");
+    const o = isObj(data) ? data : {};
+    return { enabled: Boolean(o.enabled), publicKey: str(o.publicKey) || "" };
+  },
+  async pushSubscribe(subscription: unknown) {
+    return request("/api/push/subscribe", { method: "POST", body: { subscription } });
+  },
+  async pushUnsubscribe(endpoint: string) {
+    return request("/api/push/unsubscribe", { method: "POST", body: { endpoint } });
+  },
+  async pushTest(): Promise<{ ok: boolean; enabled: boolean; sent: number; message?: string }> {
+    const data = await request("/api/push/test", { method: "POST", body: {} });
+    const o = isObj(data) ? data : {};
+    return {
+      ok: Boolean(o.ok),
+      enabled: Boolean(o.enabled),
+      sent: num(o.sent),
+      message: str(o.message),
+    };
+  },
+
 };
+
+export interface LeaderboardEntry {
+  rank: number;
+  username: string;
+  name: string;
+  avatarColor: string;
+  verified: boolean;
+  role: string;
+  level: number;
+  streak: number;
+  xp: number;
+  weekXp: number;
+  score: number;
+  isMe: boolean;
+}

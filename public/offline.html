@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Offline · Kovimera</title>
+<style>
+  body{margin:0;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(720px 460px at 18% -6%,rgba(45,212,191,.15),transparent 62%),linear-gradient(180deg,#071222,#040b16);color:#f2f7ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:24px;box-sizing:border-box}
+  .card{max-width:420px;text-align:center;background:#0e2242;border:1px solid rgba(148,190,233,.2);border-radius:24px;padding:36px 28px}
+  img{width:84px;height:84px;border-radius:20px}
+  h1{font-size:24px;margin:18px 0 8px;letter-spacing:-.02em}
+  p{color:#9db4d0;line-height:1.55;font-size:15px}
+  button{margin-top:18px;background:linear-gradient(135deg,#2dd4bf,#0d9488);color:#03211c;border:0;border-radius:14px;padding:13px 22px;font-weight:800;font-size:15px;cursor:pointer}
+  .tag{color:#fbbf24;font-size:11px;font-weight:800;letter-spacing:.18em}
+</style>
+</head>
+<body>
+  <div class="card">
+    <img src="/kovimera-icon-192.png" alt="Kovimera" />
+    <div class="tag" style="margin-top:14px">LEARN · PROVE · RISE</div>
+    <h1>You are offline</h1>
+    <p>Lessons you already opened are saved on this device and still readable. Anything you finish offline is queued and syncs automatically when you are back online.</p>
+    <button onclick="location.reload()">Try again</button>
+  </div>
+</body>
+</html>
