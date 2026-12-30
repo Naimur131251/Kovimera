@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -20,6 +20,8 @@ export default function LessonPage({ params }: { params: Promise<{ slug: string 
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState("");
   const [result, setResult] = useState<{ xpEarned: number; score?: number; nextSlug?: string; nextTitle?: string } | null>(null);
+  const [savedMistakes, setSavedMistakes] = useState<Set<number>>(new Set());
+  const mistakeSent = useRef<Set<number>>(new Set());
 
   const load = useCallback(() => {
     api
@@ -61,6 +63,29 @@ export default function LessonPage({ params }: { params: Promise<{ slug: string 
     const nextRevealed = [...revealed];
     nextRevealed[qIndex] = true;
     setRevealed(nextRevealed);
+
+    // Wrong answer -> save to the Mistake Notebook (once per question).
+    const q = lesson?.quiz[qIndex];
+    if (
+      lesson &&
+      q &&
+      q.correctIndex !== undefined &&
+      optionIndex !== q.correctIndex &&
+      !mistakeSent.current.has(qIndex)
+    ) {
+      mistakeSent.current.add(qIndex);
+      api
+        .addMistake({
+          conceptSlug: lesson.slug,
+          conceptTitle: lesson.title,
+          question: q.question,
+          chosen: q.options[optionIndex],
+          correctAnswer: q.options[q.correctIndex],
+          explanation: q.explain,
+        })
+        .then(() => setSavedMistakes((prev) => new Set(prev).add(qIndex)))
+        .catch(() => mistakeSent.current.delete(qIndex));
+    }
   }
 
   async function complete() {
@@ -327,6 +352,16 @@ export default function LessonPage({ params }: { params: Promise<{ slug: string 
                             (isCorrect
                               ? "You have got this concept."
                               : "Look at the highlighted answer and try the next one — learning is the point.")}
+                        </p>
+                      )}
+                      {savedMistakes.has(qIndex) && (
+                        <p role="status" className="mt-2 flex items-center gap-1.5 text-[12.5px] font-bold text-gold">
+                          <Icon name="notebook" size={15} />
+                          Saved to your{" "}
+                          <Link href="/notebook" className="underline">
+                            Mistake Notebook
+                          </Link>{" "}
+                          — retry it anytime.
                         </p>
                       )}
                       {revealed[qIndex] && picked !== null && q.correctIndex === undefined && (

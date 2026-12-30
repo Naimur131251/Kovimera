@@ -1,17 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import type { Concept, LearnData } from "@/lib/types";
 import { Icon } from "@/components/icons";
-import { AppShell } from "@/components/shell";
-import { Chip, EmptyState, ErrorState, Loading, Logo, ProgressBar } from "@/components/ui";
+import { AppShell, MobileTopBar } from "@/components/shell";
+import { Chip, EmptyState, ErrorState, Loading, Logo, ProgressBar, SectionLabel } from "@/components/ui";
 
 export default function LearnPage() {
   const [data, setData] = useState<LearnData | null>(null);
   const [error, setError] = useState("");
   const [lockedNote, setLockedNote] = useState("");
+  const [track, setTrack] = useState<string | null>(null);
+  const [revisionDue, setRevisionDue] = useState(0);
 
   const load = useCallback(() => {
     api
@@ -24,10 +26,38 @@ export default function LearnPage() {
 
   useEffect(() => {
     load();
+    api.revision().then((r) => setRevisionDue(r.dueCount)).catch(() => undefined);
   }, [load]);
+
+  const tracks = useMemo(() => {
+    const names: string[] = [];
+    (data?.levels || []).forEach((g) => {
+      const name = g.track || g.concepts.find((c) => c.track)?.track;
+      if (name && !names.includes(name)) names.push(name);
+    });
+    return names;
+  }, [data]);
+  const activeTrack = track && tracks.includes(track) ? track : tracks[0] || null;
+  const visibleLevels = useMemo(
+    () =>
+      (data?.levels || []).filter((g) => {
+        if (!activeTrack) return true;
+        const name = g.track || g.concepts.find((c) => c.track)?.track;
+        return !name || name === activeTrack;
+      }),
+    [data, activeTrack],
+  );
+  const trackConcepts = visibleLevels.flatMap((g) => g.concepts);
+  const trackProven = trackConcepts.filter((c) => c.status === "done").length;
+  const trackPercent = trackConcepts.length
+    ? Math.round((trackProven / trackConcepts.length) * 100)
+    : (data?.progressPercent ?? 0);
+  const continueConcept =
+    trackConcepts.find((c) => c.status === "current") || data?.continueConcept || null;
 
   return (
     <AppShell>
+      <MobileTopBar />
       <div className="fade-up">
         <header>
           <h1 className="text-[25px] font-extrabold tracking-tight">Your path</h1>
@@ -51,6 +81,51 @@ export default function LearnPage() {
               <StatPill icon="trophy" iconClass="text-teal" value={`Level ${data.level}`} label={data.trackTitle} />
             </div>
 
+            {/* Track tabs */}
+            {tracks.length > 1 && (
+              <div className="mt-4 flex gap-2" role="tablist" aria-label="Learning track">
+                {tracks.map((name) => (
+                  <button
+                    key={name}
+                    role="tab"
+                    aria-selected={activeTrack === name}
+                    onClick={() => setTrack(name)}
+                    className={`min-h-11 flex-1 rounded-2xl border px-3 py-2.5 text-[13.5px] font-extrabold transition active:scale-95 ${
+                      activeTrack === name
+                        ? "border-teal bg-teal text-[#03211c]"
+                        : "border-line bg-card text-muted hover:text-ink"
+                    }`}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Revision due banner */}
+            {revisionDue > 0 && (
+              <Link
+                href="/revision"
+                className="mt-3.5 flex min-h-14 items-center gap-3 rounded-[20px] border border-gold/45 bg-gold/10 px-4 py-3 transition active:scale-[0.99]"
+              >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-gold/20 text-gold">
+                  <Icon name="refresh" size={20} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14.5px] font-extrabold">
+                    {revisionDue} {revisionDue === 1 ? "concept" : "concepts"} due for revision
+                  </span>
+                  <span className="block text-[12.5px] font-semibold text-muted">
+                    Two minutes now keeps them in memory for weeks.
+                  </span>
+                </span>
+                <span className="grid h-6 min-w-6 shrink-0 place-items-center rounded-full bg-rose px-1.5 text-[12px] font-extrabold text-white">
+                  {revisionDue}
+                </span>
+                <Icon name="chevron" size={18} className="shrink-0 text-faint" />
+              </Link>
+            )}
+
             {/* Track progress */}
             <section
               className="mt-3.5 rounded-[22px] border border-line-2 p-5"
@@ -60,30 +135,30 @@ export default function LearnPage() {
               <div className="flex items-center gap-3">
                 <Logo size={40} />
                 <div className="min-w-0">
-                  <h2 className="truncate text-[17.5px] font-extrabold">{data.trackTitle}</h2>
+                  <h2 className="truncate text-[17.5px] font-extrabold">{activeTrack || data.trackTitle}</h2>
                   <p className="truncate text-[13px] text-muted">
                     {data.trackSubtitle || "Suggested track · Beginner → Pro"}
                   </p>
                 </div>
                 <span className="ml-auto text-[22px] font-extrabold text-teal">
-                  {Math.round(data.progressPercent)}%
+                  {trackPercent}%
                 </span>
               </div>
               <div className="mt-4">
-                <ProgressBar percent={data.progressPercent} />
+                <ProgressBar percent={trackPercent} />
               </div>
               <div className="mt-2.5 flex justify-between text-xs font-bold text-muted">
                 <span>
-                  {data.provenCount} of {data.totalCount} concepts proven
+                  {trackConcepts.length ? trackProven : data.provenCount} of {trackConcepts.length || data.totalCount} concepts proven
                 </span>
                 <span>Level {data.level}</span>
               </div>
             </section>
 
             {/* Continue */}
-            {data.continueConcept && (
+            {continueConcept && (
               <Link
-                href={`/lesson/${data.continueConcept.slug}`}
+                href={`/lesson/${continueConcept.slug}`}
                 className="mt-3.5 flex items-center gap-3.5 rounded-[20px] border border-teal/40 bg-card p-4 transition hover:border-teal/70 active:scale-[0.99]"
               >
                 <span className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full bg-gradient-to-br from-teal to-teal-dark text-[#03211c] shadow-[0_8px_22px_rgba(45,212,191,0.35)]">
@@ -94,12 +169,12 @@ export default function LearnPage() {
                     CONTINUE LEARNING
                   </span>
                   <span className="mt-0.5 block truncate text-[16.5px] font-extrabold">
-                    {data.continueConcept.title}
+                    {continueConcept.title}
                   </span>
                   <span className="block truncate text-[12.5px] text-muted">
-                    Level {data.continueConcept.level}
-                    {data.continueConcept.minutes ? ` · ${data.continueConcept.minutes} min` : ""}
-                    {data.continueConcept.xp ? ` · +${data.continueConcept.xp} XP` : ""} · Quiz included
+                    Level {continueConcept.level}
+                    {continueConcept.minutes ? ` · ${continueConcept.minutes} min` : ""}
+                    {continueConcept.xp ? ` · +${continueConcept.xp} XP` : ""} · Quiz included
                   </span>
                 </span>
                 <Icon name="chevron" size={20} className="shrink-0 text-faint" />
@@ -112,8 +187,9 @@ export default function LearnPage() {
               </p>
             )}
 
+            <SectionLabel className="mt-7">Concept map{activeTrack ? ` · ${activeTrack}` : ""}</SectionLabel>
             {/* Concept map */}
-            {data.levels.length === 0 ? (
+            {visibleLevels.length === 0 ? (
               <div className="mt-5">
                 <EmptyState
                   title="No concepts yet"
@@ -129,12 +205,12 @@ export default function LearnPage() {
                 />
               </div>
             ) : (
-              data.levels.map((group) => {
+              visibleLevels.map((group) => {
                 const allDone = group.concepts.length > 0 && group.concepts.every((c) => c.status === "done");
                 const hasCurrent = group.concepts.some((c) => c.status === "current");
                 const allLocked = group.concepts.length > 0 && group.concepts.every((c) => c.status === "locked");
                 return (
-                  <section key={group.level} aria-label={`Level ${group.level}: ${group.title}`}>
+                  <section key={`${group.track || activeTrack || ""}-${group.level}`} aria-label={`Level ${group.level}: ${group.title}`}>
                     <div className="mb-1 mt-6 flex items-center gap-2.5">
                       <span
                         className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-extrabold tracking-wide ${

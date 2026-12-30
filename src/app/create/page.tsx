@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import type { PostType } from "@/lib/types";
 import { Icon, type IconName } from "@/components/icons";
@@ -32,6 +33,16 @@ const types: { key: PostType; label: string; hint: string; icon: IconName; color
 ];
 
 export default function CreatePage() {
+  return (
+    <Suspense fallback={null}>
+      <CreateForm />
+    </Suspense>
+  );
+}
+
+function CreateForm() {
+  const groupSlug = useSearchParams().get("group") || undefined;
+  const [groupName, setGroupName] = useState("");
   const router = useRouter();
   const [type, setType] = useState<PostType>("project");
   const [title, setTitle] = useState("");
@@ -40,6 +51,11 @@ export default function CreatePage() {
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!groupSlug) return;
+    api.group(groupSlug).then((d) => setGroupName(d.group.name)).catch(() => undefined);
+  }, [groupSlug]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -69,8 +85,9 @@ export default function CreatePage() {
           .filter(Boolean)
           .slice(0, 6),
         link: cleanLink || undefined,
+        groupSlug,
       });
-      router.push("/home");
+      router.push(groupSlug ? `/groups/${groupSlug}` : "/home");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not publish. Please try again.");
       setBusy(false);
@@ -89,6 +106,19 @@ export default function CreatePage() {
             Learning in public keeps you consistent — and gets you noticed.
           </p>
         </header>
+
+        {groupSlug && (
+          <p className="mt-4 flex items-center gap-2 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm font-bold text-[#fdeec9]" role="status">
+            <Icon name="users" size={18} className="shrink-0 text-gold" />
+            Posting in{" "}
+            <Link href={`/groups/${groupSlug}`} className="font-extrabold text-gold underline">
+              {groupName || groupSlug}
+            </Link>
+            <Link href="/create" className="ml-auto shrink-0 text-[12.5px] font-extrabold text-muted underline">
+              Post to feed instead
+            </Link>
+          </p>
+        )}
 
         <div className="mt-5 grid gap-2.5 sm:grid-cols-3" role="radiogroup" aria-label="Post type">
           {types.map((t) => (
@@ -193,7 +223,7 @@ export default function CreatePage() {
               disabled={busy}
               className="flex min-h-13 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-teal to-teal-dark px-5 py-3.5 font-extrabold text-[#03211c] transition active:scale-[0.98] disabled:opacity-60"
             >
-              {busy ? "Publishing…" : "Publish to feed"}
+              {busy ? "Publishing…" : groupSlug ? "Publish to group" : "Publish to feed"}
               <Icon name="arrowRight" size={18} />
             </button>
           </div>

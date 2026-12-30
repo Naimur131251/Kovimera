@@ -106,6 +106,63 @@ export function Chip({
   );
 }
 
+export function SectionLabel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <p className={`text-[11px] font-extrabold uppercase tracking-[0.18em] text-faint ${className}`}>
+      {children}
+    </p>
+  );
+}
+
+export function PageHeader({
+  title,
+  subtitle,
+  backHref,
+  action,
+}: {
+  title: string;
+  subtitle?: string;
+  backHref?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <header className="flex items-start gap-3">
+      {backHref && (
+        <Link
+          href={backHref}
+          aria-label="Back"
+          className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-card active:scale-95"
+        >
+          <Icon name="back" size={20} />
+        </Link>
+      )}
+      <div className="min-w-0 flex-1">
+        <h1 className="text-[25px] font-extrabold leading-tight tracking-tight">{title}</h1>
+        {subtitle && <p className="mt-1 text-[13.5px] leading-relaxed text-muted">{subtitle}</p>}
+      </div>
+      {action}
+    </header>
+  );
+}
+
+export function MentorBadge() {
+  return (
+    <span
+      className="ml-1.5 inline-flex shrink-0 items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 align-middle text-[10.5px] font-extrabold uppercase tracking-wide text-gold"
+      title="Kovimera mentor"
+    >
+      <Icon name="graduation" size={12} /> Mentor
+    </span>
+  );
+}
+
+export const primaryBtn =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-teal to-teal-dark px-5 py-2.5 text-sm font-extrabold text-[#03211c] transition active:scale-95 disabled:opacity-50";
+export const ghostBtn =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line-2 bg-card px-4 py-2.5 text-sm font-extrabold text-muted transition hover:text-ink active:scale-95 disabled:opacity-50";
+export const inputClass =
+  "min-h-12 w-full rounded-2xl border border-line-2 bg-navy/60 px-4 text-[15px] text-ink placeholder:text-faint";
+
 export function ProgressBar({ percent, gold = false }: { percent: number; gold?: boolean }) {
   const pct = Math.max(0, Math.min(100, percent));
   return (
@@ -214,6 +271,12 @@ export function FollowButton({
 }) {
   const [following, setFollowing] = useState(Boolean(initialFollowing));
   const [busy, setBusy] = useState(false);
+  // Sync when fresh server state arrives for this user (adjust during render).
+  const [seenInitial, setSeenInitial] = useState(initialFollowing);
+  if (seenInitial !== initialFollowing) {
+    setSeenInitial(initialFollowing);
+    setFollowing(Boolean(initialFollowing));
+  }
   const [error, setError] = useState("");
 
   async function toggle() {
@@ -335,6 +398,7 @@ export function PostCard({ post, currentUsername }: { post: Post; currentUsernam
               {post.author.name}
             </Link>
             {post.author.verified && <VerifiedBadge />}
+            {post.author.role === "mentor" && <MentorBadge />}
           </p>
           <p className="truncate text-[12.5px] text-faint">
             {post.author.level !== undefined && `Level ${post.author.level} · `}
@@ -361,8 +425,18 @@ export function PostCard({ post, currentUsername }: { post: Post; currentUsernam
         </a>
       )}
 
-      {post.tags.length > 0 && (
+      {(post.tags.length > 0 || post.group) && (
         <div className="mt-3 flex flex-wrap gap-1.5">
+          {post.group && (
+            <Link
+              href={`/groups/${post.group.slug}`}
+              className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2.5 py-1 text-[11.5px] font-bold text-gold transition active:scale-95"
+            >
+              <Icon name="users" size={13} />
+              {post.group.emoji ? `${post.group.emoji} ` : ""}
+              {post.group.name}
+            </Link>
+          )}
           {post.tags.map((t) => (
             <Chip key={t}>{t}</Chip>
           ))}

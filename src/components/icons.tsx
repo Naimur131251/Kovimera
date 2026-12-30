@@ -152,6 +152,58 @@ const paths: Record<string, React.ReactNode> = {
     </>
   ),
   x: <path d="M6 6l12 12M18 6 6 18" />,
+  send: (
+    <>
+      <path d="m21 3-9.5 9.5M21 3l-6.8 18-2.7-8.5L3 9.8z" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 7h16M9.5 7V4.5A1.5 1.5 0 0 1 11 3h2a1.5 1.5 0 0 1 1.5 1.5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5" />
+    </>
+  ),
+  refresh: (
+    <>
+      <path d="M20 12a8 8 0 1 1-2.3-5.6M20 3.5V8h-4.5" />
+    </>
+  ),
+  layers: (
+    <>
+      <path d="m12 3 9 5-9 5-9-5z" />
+      <path d="m3 13 9 5 9-5" />
+    </>
+  ),
+  scale: (
+    <>
+      <path d="M12 4v16M8 20h8M12 6H5m7 0h7" />
+      <path d="M5 6 2.8 12a3.4 3.4 0 0 0 4.4 0zM19 6l-2.2 6a3.4 3.4 0 0 0 4.4 0z" />
+    </>
+  ),
+  graduation: (
+    <>
+      <path d="m12 4 10 4.5L12 13 2 8.5z" />
+      <path d="M6.5 10.8V16c0 1.7 2.5 3 5.5 3s5.5-1.3 5.5-3v-5.2M22 8.5V15" />
+    </>
+  ),
+  dots: (
+    <>
+      <circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+      <circle cx="12" cy="12" r="3.2" />
+    </>
+  ),
+  notebook: (
+    <>
+      <path d="M6 3.5h13v17H6z" />
+      <path d="M6 3.5A1.5 1.5 0 0 0 4.5 5v14A1.5 1.5 0 0 0 6 20.5M9.5 8h6M9.5 12h6" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof paths;

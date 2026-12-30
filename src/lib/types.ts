@@ -18,6 +18,21 @@ export interface User {
   isFollowing?: boolean;
   joinedAt?: string;
   track?: string;
+  role?: string;
+  endorsements?: Endorsement[];
+  activity?: ActivityDay[];
+}
+
+export interface Endorsement {
+  mentorName: string;
+  mentorUsername?: string;
+  text: string;
+  createdAt?: string;
+}
+
+export interface ActivityDay {
+  date: string;
+  count: number;
 }
 
 export type PostType = "project" | "progress" | "question";
@@ -32,6 +47,13 @@ export interface PostAuthor {
   avatarUrl?: string;
   avatarColor?: string;
   isFollowing?: boolean;
+  role?: string;
+}
+
+export interface PostGroupRef {
+  slug: string;
+  name: string;
+  emoji?: string;
 }
 
 export interface Post {
@@ -48,6 +70,7 @@ export interface Post {
   commentsCount: number;
   saved: boolean;
   createdAt?: string;
+  group?: PostGroupRef | null;
 }
 
 export interface Comment {
@@ -67,12 +90,14 @@ export interface Concept {
   xp?: number;
   status: "done" | "current" | "locked";
   score?: number;
+  track?: string;
 }
 
 export interface LevelGroup {
   level: number;
   title: string;
   concepts: Concept[];
+  track?: string;
 }
 
 export interface LearnData {
@@ -130,7 +155,7 @@ export interface ExploreItem {
 export interface ExploreData {
   items: ExploreItem[];
   learners: User[];
-  challenge?: { title: string; body: string; joined?: boolean } | null;
+  challenge?: Challenge | null;
 }
 
 export interface VerifiedSkill {
@@ -162,6 +187,7 @@ export interface Profile {
 
 export interface AppNotification {
   id: string;
+  type?: string;
   text: string;
   read: boolean;
   createdAt?: string;
@@ -179,4 +205,144 @@ export interface HomeData {
     xp: number;
     lessonSlug?: string;
   } | null;
+}
+
+/* ---------- Phase 2 ---------- */
+
+export interface Story {
+  id: string;
+  author: PostAuthor;
+  text: string;
+  bg: string;
+  createdAt?: string;
+  expiresAt?: string;
+  seen: boolean;
+  mine: boolean;
+}
+
+export interface Group {
+  id: string;
+  slug: string;
+  name: string;
+  description?: string;
+  emoji?: string;
+  track?: string;
+  level?: number;
+  memberCount: number;
+  joined: boolean;
+  postCount: number;
+}
+
+export interface Conversation {
+  id: string;
+  user: PostAuthor;
+  lastMessage?: string;
+  unread: number;
+  updatedAt?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  fromMe: boolean;
+  text: string;
+  createdAt?: string;
+}
+
+export interface StudyBuddy {
+  user: PostAuthor;
+  reason?: string;
+}
+
+export interface MissionTask {
+  id: string;
+  label: string;
+  description?: string;
+  xp: number;
+  done: boolean;
+  href: string;
+}
+
+export interface Mission {
+  date?: string;
+  tasks: MissionTask[];
+  earnedXp: number;
+  totalXp: number;
+  completedCount: number;
+}
+
+export interface RevisionItem {
+  slug: string;
+  title: string;
+  level?: number;
+  track?: string;
+  stage?: number;
+  dueAt?: string;
+  quiz?: { question: string; options: string[] };
+}
+
+export interface RevisionData {
+  due: RevisionItem[];
+  upcoming: RevisionItem[];
+  dueCount: number;
+}
+
+export interface RevisionAnswer {
+  correct: boolean;
+  explanation?: string;
+  xpAwarded: number;
+  nextDueAt?: string;
+}
+
+export interface Mistake {
+  id: string;
+  conceptSlug?: string;
+  conceptTitle?: string;
+  question: string;
+  chosen?: string;
+  correctAnswer: string;
+  explanation?: string;
+  mastered: boolean;
+  createdAt?: string;
+  manual: boolean;
+}
+
+export interface Comparison {
+  slug: string;
+  title: string;
+  a: string;
+  b: string;
+  summary?: string;
+  tag?: string;
+}
+
+export interface ComparisonDetail extends Comparison {
+  intro?: string;
+  rows: { aspect: string; a: string; b: string }[];
+  chooseA: string[];
+  chooseB: string[];
+  verdict?: string;
+}
+
+export interface Mentor {
+  user: User;
+  expertise?: string;
+  bio?: string;
+  menteeCount?: number;
+}
+
+export interface MentorRequest {
+  status: string;
+  message?: string;
+  createdAt?: string;
+}
+
+export interface Challenge {
+  id?: string;
+  title: string;
+  body: string;
+  description?: string;
+  endsAt?: string;
+  participants?: number;
+  joined?: boolean;
+  xp?: number;
 }

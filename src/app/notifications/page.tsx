@@ -4,9 +4,49 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import type { AppNotification } from "@/lib/types";
-import { Icon } from "@/components/icons";
+import { Icon, type IconName } from "@/components/icons";
 import { AppShell } from "@/components/shell";
 import { Avatar, EmptyState, ErrorState, Loading, timeAgo } from "@/components/ui";
+
+const typeIcons: Record<string, IconName> = {
+  message: "message",
+  group: "users",
+  group_post: "users",
+  revision: "refresh",
+  mentor: "graduation",
+  endorsement: "graduation",
+  challenge: "trophy",
+  follow: "users",
+  reaction: "bulb",
+  comment: "message",
+  streak: "flame",
+  mission: "target",
+  story: "spark",
+  mistake: "notebook",
+};
+
+function linkForType(type: string | undefined, actorUsername?: string): string | null {
+  switch (type) {
+    case "message":
+      return actorUsername ? `/messages/${actorUsername}` : "/messages";
+    case "group":
+    case "group_post":
+      return "/groups";
+    case "revision":
+      return "/revision";
+    case "mentor":
+    case "endorsement":
+      return "/mentors";
+    case "challenge":
+      return "/explore";
+    case "mission":
+      return "/home";
+    case "mistake":
+      return "/notebook";
+    default:
+      return null;
+  }
+}
 
 export default function NotificationsPage() {
   const [items, setItems] = useState<AppNotification[] | null>(null);
@@ -51,7 +91,7 @@ export default function NotificationsPage() {
           <div>
             <h1 className="text-[25px] font-extrabold tracking-tight">Notifications</h1>
             <p className="mt-1 text-[13.5px] text-muted">
-              {unread > 0 ? `${unread} unread — replies, follows and milestones.` : "Replies, follows and milestones."}
+              {unread > 0 ? `${unread} unread — messages, groups, revision and milestones.` : "Messages, groups, revision and milestones."}
             </p>
           </div>
           {unread > 0 && (
@@ -95,10 +135,17 @@ export default function NotificationsPage() {
                   const content = (
                     <>
                       {n.actor ? (
-                        <Avatar name={n.actor.name} username={n.actor.username} avatarUrl={n.actor.avatarUrl} avatarColor={n.actor.avatarColor} size={40} />
+                        <span className="relative shrink-0">
+                          <Avatar name={n.actor.name} username={n.actor.username} avatarUrl={n.actor.avatarUrl} avatarColor={n.actor.avatarColor} size={40} />
+                          {n.type && typeIcons[n.type] && (
+                            <span className="absolute -bottom-1 -right-1 grid h-[18px] w-[18px] place-items-center rounded-full border-2 border-card bg-teal text-[#03211c]">
+                              <Icon name={typeIcons[n.type]} size={10} />
+                            </span>
+                          )}
+                        </span>
                       ) : (
                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal/15 text-teal">
-                          <Icon name="bell" size={19} />
+                          <Icon name={(n.type && typeIcons[n.type]) || "bell"} size={19} />
                         </span>
                       )}
                       <span className="min-w-0 flex-1">
@@ -118,9 +165,8 @@ export default function NotificationsPage() {
                   const internalLink =
                     n.link && n.link.startsWith("/")
                       ? n.link
-                      : n.actor?.username
-                        ? `/profile/${n.actor.username}`
-                        : null;
+                      : linkForType(n.type, n.actor?.username) ||
+                        (n.actor?.username ? `/profile/${n.actor.username}` : null);
                   return (
                     <li key={n.id}>
                       {internalLink ? (

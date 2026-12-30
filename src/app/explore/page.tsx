@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { ExploreData, ExploreItem } from "@/lib/types";
+import type { Challenge, Comparison, ExploreData, ExploreItem } from "@/lib/types";
 import { Icon, VerifiedBadge } from "@/components/icons";
-import { AppShell } from "@/components/shell";
-import { Avatar, Chip, EmptyState, ErrorState, FollowButton, Loading } from "@/components/ui";
+import { AppShell, MobileTopBar } from "@/components/shell";
+import { Avatar, Chip, EmptyState, ErrorState, FollowButton, Loading, MentorBadge, SectionLabel } from "@/components/ui";
+import { ComparisonCard } from "@/components/compare-card";
+import { MoreLinks } from "@/components/more-links";
 
 const topics = [
   { key: "all", label: "All" },
@@ -39,7 +41,9 @@ export default function ExplorePage() {
   const [topic, setTopic] = useState("all");
   const [data, setData] = useState<ExploreData | null>(null);
   const [error, setError] = useState("");
-  const [joined, setJoined] = useState(false);
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const [comparisons, setComparisons] = useState<Comparison[]>([]);
+  const [joinBusy, setJoinBusy] = useState(false);
   const [joinError, setJoinError] = useState("");
   const requestId = useRef(0);
 
@@ -50,10 +54,8 @@ export default function ExplorePage() {
       const result = await api.explore(q.trim(), t);
       if (requestId.current !== id) return;
       setData(result);
-      setJoined(
-        Boolean(result.challenge?.joined) ||
-          window.localStorage.getItem("kovimera_challenge_joined") === "1",
-      );
+      const fromExplore = result.challenge;
+      if (fromExplore) setChallenge((prev) => prev || fromExplore);
     } catch (e) {
       if (requestId.current !== id) return;
       setData({ items: [], learners: [], challenge: null });
@@ -66,19 +68,35 @@ export default function ExplorePage() {
     return () => window.clearTimeout(timer);
   }, [query, topic, load]);
 
+  useEffect(() => {
+    api.challenge().then((c) => { if (c) setChallenge(c); }).catch(() => undefined);
+    api.comparisons().then((list) => setComparisons(list.slice(0, 4))).catch(() => undefined);
+  }, []);
+
   async function joinChallenge() {
+    if (!challenge || joinBusy) return;
     setJoinError("");
-    setJoined(true);
+    setJoinBusy(true);
+    const previous = challenge;
+    setChallenge({ ...challenge, joined: true, participants: (challenge.participants || 0) + 1 });
     try {
-      await api.joinChallenge();
+      const res = await api.joinChallenge();
+      setChallenge((prev) =>
+        prev
+          ? { ...prev, joined: res.joined, participants: res.participants ?? prev.participants }
+          : prev,
+      );
     } catch (e) {
-      setJoined(false);
+      setChallenge(previous);
       setJoinError(e instanceof ApiError ? e.message : "Could not join the challenge. Try again.");
+    } finally {
+      setJoinBusy(false);
     }
   }
 
   return (
     <AppShell wide>
+      <MobileTopBar />
       <div className="fade-up">
         <header>
           <h1 className="text-[25px] font-extrabold tracking-tight">Explore</h1>
@@ -131,7 +149,7 @@ export default function ExplorePage() {
           </div>
         ) : (
           <>
-            {data.challenge && !query && topic === "all" && (
+            {challenge && !query && topic === "all" && (
               <section
                 className="relative mt-4 overflow-hidden rounded-[20px] border border-gold/40 p-5"
                 style={{ background: "linear-gradient(135deg,#4a2c07,#173a5e 70%)" }}
@@ -141,20 +159,39 @@ export default function ExplorePage() {
                   <Icon name="trophy" size={54} className="[stroke-width:1.4]" />
                 </span>
                 <Chip tone="gold">WEEKLY CHALLENGE</Chip>
-                <h2 className="relative mt-2.5 max-w-[75%] text-lg font-extrabold">{data.challenge.title}</h2>
+                <h2 className="relative mt-2.5 max-w-[75%] text-lg font-extrabold">{challenge.title}</h2>
                 <p className="relative mt-1 max-w-[75%] text-[13.5px] leading-relaxed text-[#e2ecfa]">
-                  {data.challenge.body}
+                  {challenge.body}
                 </p>
-                {joined ? (
+                {(challenge.participants !== undefined || challenge.endsAt) && (
+                  <p className="relative mt-2 flex flex-wrap gap-x-3 text-[12px] font-extrabold text-gold">
+                    {challenge.participants !== undefined && (
+                      <span>{challenge.participants.toLocaleString()} participants</span>
+                    )}
+                    {challenge.endsAt && (
+                      <span>
+                        Ends{" "}
+                        {new Date(challenge.endsAt).toLocaleDateString(undefined, {
+                          weekday: "short",
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </span>
+                    )}
+                  </p>
+                )}
+                {challenge.joined ? (
                   <p className="relative mt-3.5 inline-flex items-center gap-2 rounded-xl border border-teal/50 bg-teal/15 px-4 py-2.5 text-sm font-extrabold text-teal" role="status">
                     <Icon name="check" size={17} /> Challenge joined — good luck, builder!
                   </p>
                 ) : (
                   <button
                     onClick={joinChallenge}
-                    className="relative mt-3.5 min-h-11 rounded-xl bg-gradient-to-br from-[#fcd34d] to-gold-dark px-5 py-2.5 font-extrabold text-[#2b1a00] transition active:scale-95"
+                    disabled={joinBusy}
+                    className="relative mt-3.5 min-h-11 rounded-xl bg-gradient-to-br from-[#fcd34d] to-gold-dark px-5 py-2.5 font-extrabold text-[#2b1a00] transition active:scale-95 disabled:opacity-60"
                   >
-                    Join challenge
+                    {joinBusy ? "Joining…" : "Join challenge"}
+                    {challenge.xp ? ` · +${challenge.xp} XP` : ""}
                   </button>
                 )}
                 {joinError && (
@@ -192,6 +229,25 @@ export default function ExplorePage() {
               </div>
             )}
 
+            {!query && topic === "all" && comparisons.length > 0 && (
+              <section className="mt-7" aria-label="Compare tools">
+                <div className="flex items-end justify-between gap-3">
+                  <div>
+                    <SectionLabel>Which one should you choose?</SectionLabel>
+                    <h2 className="mt-1 text-[16.5px] font-extrabold">Compare before you commit</h2>
+                  </div>
+                  <Link href="/compare" className="shrink-0 text-[13px] font-extrabold text-teal">
+                    See all →
+                  </Link>
+                </div>
+                <div className="mt-3 grid gap-3.5 sm:grid-cols-2">
+                  {comparisons.map((item) => (
+                    <ComparisonCard key={item.slug} item={item} />
+                  ))}
+                </div>
+              </section>
+            )}
+
             {data.learners.length > 0 && (
               <>
                 <h2 className="mb-3 mt-7 text-[16.5px] font-extrabold">Trending learners</h2>
@@ -211,6 +267,7 @@ export default function ExplorePage() {
                             {learner.name}
                           </Link>
                           {learner.verified && <VerifiedBadge />}
+                          {learner.role === "mentor" && <MentorBadge />}
                         </p>
                         <p className="truncate text-[12.5px] text-faint">
                           Level {learner.level}
@@ -226,6 +283,7 @@ export default function ExplorePage() {
                 </div>
               </>
             )}
+            {!query && <MoreLinks />}
           </>
         )}
       </div>

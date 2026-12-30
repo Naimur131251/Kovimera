@@ -1,17 +1,34 @@
 import { config } from "./config";
 import type {
+  ActivityDay,
   AppNotification,
+  Challenge,
+  ChatMessage,
   Comment,
+  Comparison,
+  ComparisonDetail,
   Concept,
+  Conversation,
+  Endorsement,
   ExploreData,
+  Group,
   HomeData,
   LearnData,
   Lesson,
   LevelGroup,
+  Mentor,
+  MentorRequest,
+  Mission,
+  Mistake,
   Post,
   PostAuthor,
   PostType,
   Profile,
+  RevisionAnswer,
+  RevisionData,
+  RevisionItem,
+  Story,
+  StudyBuddy,
   User,
 } from "./types";
 
@@ -48,28 +65,6 @@ export function getStoredUser(): User | null {
 export function clearSession() {
   window.localStorage.removeItem(TOKEN_KEY);
   window.localStorage.removeItem(USER_KEY);
-}
-
-/** The server's author summaries don't say who you follow, so the client
- *  remembers follow toggles locally to render Following states correctly. */
-const FOLLOWING_KEY = "kovimera_following";
-export function followingSet(): Set<string> {
-  if (typeof window === "undefined") return new Set();
-  try {
-    return new Set(JSON.parse(window.localStorage.getItem(FOLLOWING_KEY) || "[]") as string[]);
-  } catch {
-    return new Set();
-  }
-}
-export function recordFollowing(username: string, following: boolean) {
-  const set = followingSet();
-  if (following) set.add(username);
-  else set.delete(username);
-  try {
-    window.localStorage.setItem(FOLLOWING_KEY, JSON.stringify([...set]));
-  } catch {
-    /* ignore */
-  }
 }
 
 export class ApiError extends Error {
@@ -175,8 +170,37 @@ export function normalizeAuthor(raw: unknown): PostAuthor {
     headline: str(o.headline) || str(o.targetRole),
     avatarUrl: str(o.avatarUrl) || str(o.avatar),
     avatarColor: str(o.avatarColor),
-    isFollowing: Boolean(o.isFollowing ?? o.following) || followingSet().has(str(o.username) || ""),
+    isFollowing:
+      typeof o.isFollowing === "boolean"
+        ? o.isFollowing
+        : typeof o.following === "boolean"
+          ? o.following
+          : undefined,
+    role: str(o.role),
   };
+}
+
+export function normalizeEndorsements(raw: unknown): Endorsement[] {
+  return arr(raw).map((e) => {
+    const o = isObj(e) ? e : {};
+    const mentor = isObj(o.mentor) ? o.mentor : {};
+    return {
+      mentorName: str(o.mentorName) || str(mentor.name) || str(o.name) || "Mentor",
+      mentorUsername: str(o.mentorUsername) || str(mentor.username),
+      text: str(o.text) || str(o.body) || "",
+      createdAt: str(o.createdAt),
+    };
+  }).filter((e) => e.text);
+}
+
+export function normalizeActivity(raw: unknown): ActivityDay[] {
+  return arr(raw).map((d) => {
+    const o = isObj(d) ? d : {};
+    return {
+      date: str(o.date) || str(o.day) || "",
+      count: num(o.count ?? o.xp ?? o.value),
+    };
+  });
 }
 
 export function normalizeUser(raw: unknown): User {
@@ -198,10 +222,20 @@ export function normalizeUser(raw: unknown): User {
     xp: num(o.xp ?? stats.xp),
     streak: num(o.streak ?? stats.streak),
     followers: num(o.followers ?? o.followersCount ?? stats.followers),
-    following: num(o.following ?? o.followingCount ?? stats.following),
-    isFollowing: Boolean(o.isFollowing),
+    following: num(
+      typeof o.following === "number" ? o.following : (o.followingCount ?? stats.following),
+    ),
+    isFollowing:
+      typeof o.isFollowing === "boolean"
+        ? o.isFollowing
+        : typeof o.following === "boolean"
+          ? o.following
+          : undefined,
     joinedAt: str(o.joinedAt) || str(o.createdAt),
     track: str(o.track),
+    role: str(o.role),
+    endorsements: o.endorsements !== undefined ? normalizeEndorsements(o.endorsements) : undefined,
+    activity: o.activity !== undefined ? normalizeActivity(o.activity) : undefined,
   };
 }
 
@@ -226,6 +260,16 @@ export function normalizePost(raw: unknown): Post {
     commentsCount: num(o.commentsCount ?? o.commentCount ?? counts.comments ?? arr(o.comments).length),
     saved: Boolean(o.saved ?? o.isSaved),
     createdAt: str(o.createdAt),
+    group: (() => {
+      const g = isObj(o.group) ? o.group : null;
+      const slug = (g && str(g.slug)) || str(o.groupSlug);
+      if (!slug) return null;
+      return {
+        slug,
+        name: (g && str(g.name)) || str(o.groupName) || prettifySlug(slug),
+        emoji: (g && str(g.emoji)) || str(o.groupEmoji),
+      };
+    })(),
   };
 }
 
@@ -248,7 +292,139 @@ function normalizeConcept(raw: unknown, fallbackLevel = 0): Concept {
     xp: o.xp !== undefined ? num(o.xp) : undefined,
     status,
     score: typeof o.score === "number" ? o.score : undefined,
+    track: str(o.track),
   };
+}
+
+
+export function normalizeChallenge(raw: unknown): Challenge {
+  const o = isObj(raw) ? raw : {};
+  return {
+    id: o.id !== undefined ? idOf(o) : undefined,
+    title: str(o.title) || "Weekly challenge",
+    body: str(o.body) || str(o.desc) || str(o.description) || "",
+    description: str(o.description) || str(o.body),
+    endsAt: str(o.endsAt) || str(o.ends_at),
+    participants: o.participants !== undefined ? num(o.participants) : undefined,
+    joined: Boolean(o.joined),
+    xp: o.xp !== undefined ? num(o.xp) : undefined,
+  };
+}
+
+function normalizeStory(raw: unknown): Story {
+  const o = isObj(raw) ? raw : {};
+  return {
+    id: idOf(o),
+    author: normalizeAuthor(o.author ?? o.user),
+    text: str(o.text) || str(o.body) || "",
+    bg: str(o.bg) || str(o.background) || "teal",
+    createdAt: str(o.createdAt),
+    expiresAt: str(o.expiresAt),
+    seen: Boolean(o.seen),
+    mine: Boolean(o.mine ?? o.isMine),
+  };
+}
+
+function normalizeGroup(raw: unknown): Group {
+  const o = isObj(raw) ? raw : {};
+  return {
+    id: idOf(o),
+    slug: str(o.slug) || idOf(o),
+    name: str(o.name) || str(o.title) || "Group",
+    description: str(o.description) || str(o.desc),
+    emoji: str(o.emoji) || str(o.icon),
+    track: str(o.track),
+    level: o.level !== undefined && o.level !== null ? num(o.level) : undefined,
+    memberCount: num(o.memberCount ?? o.members),
+    joined: Boolean(o.joined ?? o.isMember),
+    postCount: num(o.postCount ?? o.postsCount ?? arr(o.posts).length),
+  };
+}
+
+function normalizeMessage(raw: unknown): ChatMessage {
+  const o = isObj(raw) ? raw : {};
+  return {
+    id: idOf(o),
+    fromMe: Boolean(o.fromMe ?? o.mine ?? o.isMine),
+    text: str(o.text) || str(o.body) || "",
+    createdAt: str(o.createdAt),
+  };
+}
+
+function normalizeMission(raw: unknown): Mission {
+  const o = isObj(raw) ? raw : {};
+  const tasks = arr(o.tasks).map((t) => {
+    const to = isObj(t) ? t : {};
+    return {
+      id: String(to.id ?? to.key ?? to.slug ?? ""),
+      label: str(to.label) || str(to.title) || "Task",
+      description: str(to.description) || str(to.desc) || str(to.body),
+      xp: num(to.xp),
+      done: Boolean(to.done ?? to.completed),
+      href: str(to.href) || str(to.link) || str(to.url) || "/home",
+    };
+  }).filter((t) => t.id);
+  return {
+    date: str(o.date),
+    tasks,
+    earnedXp: num(o.earnedXp, tasks.filter((t) => t.done).reduce((a, t) => a + t.xp, 0)),
+    totalXp: num(o.totalXp, tasks.reduce((a, t) => a + t.xp, 0)),
+    completedCount: num(o.completedCount, tasks.filter((t) => t.done).length),
+  };
+}
+
+function normalizeRevisionItem(raw: unknown): RevisionItem {
+  const o = isObj(raw) ? raw : {};
+  const quiz = isObj(o.quiz) ? o.quiz : null;
+  return {
+    slug: str(o.slug) || str(o.conceptSlug) || idOf(o),
+    title: str(o.title) || str(o.conceptTitle) || "Concept",
+    level: o.level !== undefined && o.level !== null ? num(o.level) : undefined,
+    track: str(o.track),
+    stage: o.stage !== undefined ? num(o.stage) : undefined,
+    dueAt: str(o.dueAt) || str(o.due_at),
+    quiz: quiz
+      ? {
+          question: str(quiz.question) || str(quiz.q) || "Quick check",
+          options: arr(quiz.options ?? quiz.choices).map((op) =>
+            typeof op === "string" ? op : str(isObj(op) ? op.text : undefined) || String(op),
+          ),
+        }
+      : undefined,
+  };
+}
+
+function normalizeMistake(raw: unknown): Mistake {
+  const o = isObj(raw) ? raw : {};
+  return {
+    id: idOf(o),
+    conceptSlug: str(o.conceptSlug),
+    conceptTitle: str(o.conceptTitle),
+    question: str(o.question) || "",
+    chosen: str(o.chosen),
+    correctAnswer: str(o.correctAnswer) || str(o.answer) || "",
+    explanation: str(o.explanation) || str(o.explain),
+    mastered: Boolean(o.mastered),
+    createdAt: str(o.createdAt),
+    manual: Boolean(o.manual),
+  };
+}
+
+function normalizeComparison(raw: unknown): Comparison {
+  const o = isObj(raw) ? raw : {};
+  return {
+    slug: str(o.slug) || idOf(o),
+    title: str(o.title) || "Comparison",
+    a: str(o.a) || "Option A",
+    b: str(o.b) || "Option B",
+    summary: str(o.summary) || str(o.description),
+    tag: str(o.tag) || str(o.topic),
+  };
+}
+
+function stringList(raw: unknown): string[] {
+  if (typeof raw === "string") return raw ? [raw] : [];
+  return arr(raw).map((v) => (typeof v === "string" ? v : str(isObj(v) ? v.text : undefined) || "")).filter(Boolean);
 }
 
 /* ---------- auth ---------- */
@@ -383,7 +559,14 @@ export const api = {
       createdAt: str(o.createdAt),
     };
   },
-  async createPost(input: { type: PostType; title: string; body: string; tags: string[]; link?: string }) {
+  async createPost(input: {
+    type: PostType;
+    title: string;
+    body: string;
+    tags: string[];
+    link?: string;
+    groupSlug?: string;
+  }) {
     const data = await request("/api/posts", { method: "POST", body: input });
     return normalizePost(unwrap(data, ["post"]));
   },
@@ -392,8 +575,12 @@ export const api = {
       method: "POST",
       body: {},
     });
-    const following = isObj(data) && typeof data.following === "boolean" ? data.following : undefined;
-    if (following !== undefined) recordFollowing(username, following);
+    const following =
+      isObj(data) && typeof data.following === "boolean"
+        ? data.following
+        : isObj(data) && typeof data.isFollowing === "boolean"
+          ? data.isFollowing
+          : undefined;
     return { following };
   },
 
@@ -410,21 +597,33 @@ export const api = {
       levels = rawLevels.map((l) => {
         const lo = isObj(l) ? l : {};
         const level = num(lo.level);
+        const concepts = arr(lo.concepts ?? lo.lessons).map((c) => normalizeConcept(c, level));
         return {
           level,
           title: str(lo.title) || str(lo.name) || `Level ${level}`,
-          concepts: arr(lo.concepts ?? lo.lessons).map((c) => normalizeConcept(c, level)),
+          concepts,
+          track: str(lo.track) || concepts.find((c) => c.track)?.track,
         };
       });
     } else {
       const concepts = arr(unwrap(data, ["concepts", "lessons", "items"])).map((c) =>
         normalizeConcept(c),
       );
-      const byLevel = new Map<number, Concept[]>();
-      concepts.forEach((c) => byLevel.set(c.level, [...(byLevel.get(c.level) || []), c]));
-      levels = [...byLevel.entries()]
-        .sort((a, b) => a[0] - b[0])
-        .map(([level, cs]) => ({ level, title: `Level ${level}`, concepts: cs }));
+      const byKey = new Map<string, { level: number; track?: string; concepts: Concept[] }>();
+      concepts.forEach((c) => {
+        const key = `${c.track || ""}|${c.level}`;
+        const entry = byKey.get(key) || { level: c.level, track: c.track, concepts: [] };
+        entry.concepts.push(c);
+        byKey.set(key, entry);
+      });
+      levels = [...byKey.values()]
+        .sort((a, b) => a.level - b.level)
+        .map((g) => ({
+          level: g.level,
+          title: `Level ${g.level}`,
+          concepts: g.concepts,
+          track: g.track,
+        }));
     }
 
     const all = levels.flatMap((l) => l.concepts);
@@ -643,33 +842,22 @@ export const api = {
     return {
       items,
       learners: arr(o.learners ?? o.trendingLearners ?? o.users).map(normalizeUser),
-      challenge: challenge
-        ? {
-            title: str(challenge.title) || "Weekly challenge",
-            body: str(challenge.body) || str(challenge.desc) || str(challenge.description) || "",
-            joined: Boolean(challenge.joined),
-          }
-        : null,
+      challenge: challenge ? normalizeChallenge(challenge) : null,
     };
   },
-  async joinChallenge() {
-    try {
-      return await requestAny(["/api/explore/challenge/join", "/api/challenges/weekly/join"], {
-        method: "POST",
-        body: {},
-      });
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) {
-        // No challenge endpoint on this server yet: remember the join locally.
-        try {
-          window.localStorage.setItem("kovimera_challenge_joined", "1");
-        } catch {
-          /* ignore */
-        }
-        return { joined: true, local: true };
-      }
-      throw e;
-    }
+  async challenge(): Promise<Challenge | null> {
+    const data = await request("/api/challenge");
+    const o = isObj(data) ? data : {};
+    const raw = isObj(o.challenge) ? o.challenge : o;
+    return str(raw.title) || str(raw.description) ? normalizeChallenge(raw) : null;
+  },
+  async joinChallenge(): Promise<{ joined: boolean; participants?: number }> {
+    const data = await request("/api/challenge/join", { method: "POST", body: {} });
+    const o = isObj(data) ? data : {};
+    return {
+      joined: o.joined === undefined ? true : Boolean(o.joined),
+      participants: o.participants !== undefined ? num(o.participants) : undefined,
+    };
   },
 
   /* ---------- profile ---------- */
@@ -680,10 +868,11 @@ export const api = {
     const stats = isObj(o.stats) ? o.stats : {};
     if (stats.followers !== undefined) user.followers = num(stats.followers);
     if (stats.following !== undefined) user.following = num(stats.following);
-    if (typeof o.isFollowing === "boolean") {
-      user.isFollowing = o.isFollowing;
-      if (user.username) recordFollowing(user.username, o.isFollowing);
-    }
+    if (typeof o.isFollowing === "boolean") user.isFollowing = o.isFollowing;
+    else if (typeof o.following === "boolean") user.isFollowing = o.following;
+    if (o.endorsements !== undefined) user.endorsements = normalizeEndorsements(o.endorsements);
+    if (o.activity !== undefined) user.activity = normalizeActivity(o.activity);
+    if (str(o.role)) user.role = str(o.role);
     const skills = arr(o.skills ?? o.verifiedSkills).map((s) => {
       const so = isObj(s) ? s : {};
       return {
@@ -732,6 +921,7 @@ export const api = {
       const o = isObj(n) ? n : {};
       return {
         id: idOf(o),
+        type: str(o.type) || str(o.kind),
         text: str(o.text) || str(o.message) || str(o.title) || "Notification",
         read: Boolean(o.read ?? o.isRead),
         createdAt: str(o.createdAt),
@@ -751,4 +941,226 @@ export const api = {
       throw e;
     });
   },
+  /* ---------- Phase 2: stories ---------- */
+  async stories(): Promise<Story[]> {
+    const data = await request("/api/stories");
+    return arr(unwrap(data, ["stories", "items"])).map(normalizeStory);
+  },
+  async createStory(input: { text: string; bg: string }): Promise<Story> {
+    const data = await request("/api/stories", { method: "POST", body: input });
+    return normalizeStory(unwrap(data, ["story"]));
+  },
+  async markStorySeen(id: string) {
+    return request(`/api/stories/${encodeURIComponent(id)}/seen`, { method: "POST", body: {} });
+  },
+
+  /* ---------- Phase 2: groups ---------- */
+  async groups(): Promise<Group[]> {
+    const data = await request("/api/groups");
+    return arr(unwrap(data, ["groups", "items"])).map(normalizeGroup);
+  },
+  async createGroup(input: { name: string; description?: string; emoji?: string }): Promise<Group> {
+    const data = await request("/api/groups", { method: "POST", body: input });
+    return normalizeGroup(unwrap(data, ["group"]));
+  },
+  async group(slug: string): Promise<{ group: Group; posts: Post[] }> {
+    const data = await request(`/api/groups/${encodeURIComponent(slug)}`);
+    const o = isObj(data) ? data : {};
+    return {
+      group: normalizeGroup(o.group ?? o),
+      posts: arr(o.posts).map(normalizePost),
+    };
+  },
+  async joinGroup(slug: string): Promise<{ joined: boolean; memberCount?: number }> {
+    const data = await request(`/api/groups/${encodeURIComponent(slug)}/join`, {
+      method: "POST",
+      body: {},
+    });
+    const o = isObj(data) ? data : {};
+    return {
+      joined: Boolean(o.joined ?? o.isMember),
+      memberCount: o.memberCount !== undefined ? num(o.memberCount) : undefined,
+    };
+  },
+
+  /* ---------- Phase 2: messages & study buddies ---------- */
+  async conversations(): Promise<Conversation[]> {
+    const data = await request("/api/conversations");
+    return arr(unwrap(data, ["conversations", "items"])).map((c) => {
+      const o = isObj(c) ? c : {};
+      const last = o.lastMessage;
+      return {
+        id: idOf(o),
+        user: normalizeAuthor(o.user ?? o.with ?? o.participant),
+        lastMessage:
+          typeof last === "string" ? last : isObj(last) ? str(last.text) || str(last.body) : undefined,
+        unread: num(o.unread ?? o.unreadCount),
+        updatedAt: str(o.updatedAt) || (isObj(last) ? str(last.createdAt) : undefined),
+      };
+    });
+  },
+  async conversation(username: string): Promise<{ user: PostAuthor; messages: ChatMessage[] }> {
+    const data = await request(`/api/conversations/${encodeURIComponent(username)}`);
+    const o = isObj(data) ? data : {};
+    return {
+      user: normalizeAuthor(o.user ?? { username }),
+      messages: arr(o.messages).map(normalizeMessage),
+    };
+  },
+  async sendMessage(username: string, text: string): Promise<ChatMessage> {
+    const data = await request(`/api/conversations/${encodeURIComponent(username)}`, {
+      method: "POST",
+      body: { text },
+    });
+    const raw = unwrap(data, ["message"]);
+    const msg = normalizeMessage(raw);
+    return { ...msg, fromMe: true, text: msg.text || text };
+  },
+  async studyBuddies(): Promise<StudyBuddy[]> {
+    const data = await request("/api/study-buddies");
+    return arr(unwrap(data, ["buddies", "items", "users"])).map((b) => {
+      const o = isObj(b) ? b : {};
+      return {
+        user: normalizeAuthor(o.user ?? o),
+        reason: str(o.reason),
+      };
+    });
+  },
+
+  /* ---------- Phase 2: daily mission ---------- */
+  async mission(): Promise<Mission> {
+    const data = await request("/api/mission");
+    return normalizeMission(unwrap(data, ["mission"]));
+  },
+  async completeMissionTask(taskId: string): Promise<Mission> {
+    const data = await request(`/api/mission/${encodeURIComponent(taskId)}/complete`, {
+      method: "POST",
+      body: {},
+    });
+    return normalizeMission(unwrap(data, ["mission"]));
+  },
+
+  /* ---------- Phase 2: spaced revision ---------- */
+  async revision(): Promise<RevisionData> {
+    const data = await request("/api/revision");
+    const o = isObj(data) ? data : {};
+    const due = arr(o.due).map(normalizeRevisionItem);
+    return {
+      due,
+      upcoming: arr(o.upcoming).map(normalizeRevisionItem),
+      dueCount: num(o.dueCount, due.length),
+    };
+  },
+  async answerRevision(slug: string, answerIndex: number): Promise<RevisionAnswer> {
+    const data = await request(`/api/revision/${encodeURIComponent(slug)}/answer`, {
+      method: "POST",
+      body: { answerIndex },
+    });
+    const o = isObj(data) ? data : {};
+    return {
+      correct: Boolean(o.correct),
+      explanation: str(o.explanation) || str(o.explain),
+      xpAwarded: num(o.xpAwarded ?? o.xp),
+      nextDueAt: str(o.nextDueAt),
+    };
+  },
+
+  /* ---------- Phase 2: mistake notebook ---------- */
+  async mistakes(): Promise<Mistake[]> {
+    const data = await request("/api/mistakes");
+    return arr(unwrap(data, ["mistakes", "items"])).map(normalizeMistake);
+  },
+  async addMistake(input: {
+    conceptSlug?: string;
+    conceptTitle?: string;
+    question: string;
+    chosen?: string;
+    correctAnswer: string;
+    explanation?: string;
+    manual?: boolean;
+  }): Promise<Mistake> {
+    const data = await request("/api/mistakes", { method: "POST", body: input });
+    return normalizeMistake(unwrap(data, ["mistake"]));
+  },
+  async setMistakeMastered(id: string, mastered: boolean): Promise<Mistake> {
+    const data = await request(`/api/mistakes/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: { mastered },
+    });
+    return normalizeMistake(unwrap(data, ["mistake"]));
+  },
+  async deleteMistake(id: string) {
+    return request(`/api/mistakes/${encodeURIComponent(id)}`, { method: "DELETE" });
+  },
+
+  /* ---------- Phase 2: compare ---------- */
+  async comparisons(): Promise<Comparison[]> {
+    const data = await request("/api/compare");
+    return arr(unwrap(data, ["comparisons", "items"])).map(normalizeComparison);
+  },
+  async comparison(slug: string): Promise<ComparisonDetail> {
+    const data = await request(`/api/compare/${encodeURIComponent(slug)}`);
+    const raw = unwrap(data, ["comparison"]);
+    const o = isObj(raw) ? raw : {};
+    return {
+      ...normalizeComparison(o),
+      intro: str(o.intro),
+      rows: arr(o.rows).map((r) => {
+        const ro = isObj(r) ? r : {};
+        return {
+          aspect: str(ro.aspect) || str(ro.label) || "",
+          a: str(ro.a) || "",
+          b: str(ro.b) || "",
+        };
+      }),
+      chooseA: stringList(o.chooseA),
+      chooseB: stringList(o.chooseB),
+      verdict: str(o.verdict),
+    };
+  },
+
+  /* ---------- Phase 2: mentors ---------- */
+  async mentors(): Promise<{ mentors: Mentor[]; myRequest: MentorRequest | null }> {
+    const data = await request("/api/mentors");
+    const o = isObj(data) ? data : {};
+    const mentors = arr(o.mentors ?? o.items).map((m) => {
+      const mo = isObj(m) ? m : {};
+      const user = normalizeUser(mo.user ?? mo);
+      return {
+        user,
+        expertise: str(mo.expertise) || str(mo.specialty) || user.headline,
+        bio: str(mo.bio) || user.bio,
+        menteeCount:
+          mo.menteeCount !== undefined ? num(mo.menteeCount) : mo.mentees !== undefined ? num(mo.mentees) : undefined,
+      };
+    });
+    const req = isObj(o.myRequest) ? o.myRequest : null;
+    return {
+      mentors,
+      myRequest: req
+        ? {
+            status: str(req.status) || "pending",
+            message: str(req.message),
+            createdAt: str(req.createdAt),
+          }
+        : null,
+    };
+  },
+  async applyMentor(message: string): Promise<MentorRequest> {
+    const data = await request("/api/mentor/apply", { method: "POST", body: { message } });
+    const raw = unwrap(data, ["request", "myRequest"]);
+    const o = isObj(raw) ? raw : {};
+    return {
+      status: str(o.status) || "pending",
+      message: str(o.message) || message,
+      createdAt: str(o.createdAt),
+    };
+  },
+  async endorse(username: string, text: string) {
+    return request(`/api/users/${encodeURIComponent(username)}/endorse`, {
+      method: "POST",
+      body: { text },
+    });
+  },
+
 };

@@ -15,9 +15,13 @@ import {
   ErrorState,
   FollowButton,
   Loading,
+  MentorBadge,
   PostCard,
   ProgressBar,
+  SectionLabel,
+  primaryBtn,
 } from "@/components/ui";
+import { MoreLinks } from "@/components/more-links";
 
 export default function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = use(params);
@@ -25,6 +29,9 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [endorseText, setEndorseText] = useState("");
+  const [endorsing, setEndorsing] = useState(false);
+  const [endorseNote, setEndorseNote] = useState("");
 
   const load = useCallback(() => {
     api
@@ -63,7 +70,14 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
   const joinedLabel = user?.joinedAt
     ? new Date(user.joinedAt).toLocaleDateString(undefined, { month: "short", year: "numeric" })
     : null;
-  const maxStreakDay = Math.max(...(profile?.streakDays.length ? profile.streakDays : [1]), 1);
+  const activity = (user?.activity || []).slice(-14);
+  const activityCounts = activity.length
+    ? activity.map((d) => d.count)
+    : profile?.streakDays.slice(-14) || [];
+  const maxStreakDay = Math.max(...(activityCounts.length ? activityCounts : [1]), 1);
+  const activeTotal = activity.length
+    ? activity.filter((d) => d.count > 0).length
+    : profile?.activeDays;
 
   return (
     <AppShell>
@@ -134,11 +148,20 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
                     Edit profile
                   </Link>
                 ) : (
-                  <FollowButton
-                    username={user.username}
-                    initialFollowing={user.isFollowing}
-                    className="px-5 py-2.5 text-sm"
-                  />
+                  <span className="flex items-center gap-2">
+                    <Link
+                      href={`/messages/${user.username}`}
+                      aria-label={`Message ${user.name}`}
+                      className="grid h-11 w-11 place-items-center rounded-xl border border-teal/40 bg-teal/15 text-teal transition active:scale-95"
+                    >
+                      <Icon name="message" size={19} />
+                    </Link>
+                    <FollowButton
+                      username={user.username}
+                      initialFollowing={user.isFollowing}
+                      className="px-5 py-2.5 text-sm"
+                    />
+                  </span>
                 )}
               </div>
             </div>
@@ -146,6 +169,7 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
             <h1 className="mt-3 text-[23px] font-extrabold tracking-tight">
               {user.name}
               {user.verified && <VerifiedBadge size={20} />}
+              {user.role === "mentor" && <MentorBadge />}
             </h1>
             <p className="mt-0.5 text-[14.5px] font-bold text-teal">
               {user.headline || user.targetRole || `Level ${user.level} learner`}
@@ -369,14 +393,14 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
               <div className="flex items-center gap-2.5">
                 <Icon name="flame" size={22} className="text-[#fb923c]" />
                 <b className="text-[17px]">{user.streak}-day streak</b>
-                {profile.activeDays !== undefined && (
-                  <span className="text-[13px] text-muted">· {profile.activeDays} active days total</span>
+                {activeTotal !== undefined && (
+                  <span className="text-[13px] text-muted">· {activeTotal} active days{activity.length ? " in the last 2 weeks" : " total"}</span>
                 )}
               </div>
-              {profile.streakDays.length > 0 ? (
+              {activityCounts.length > 0 ? (
                 <>
                   <div className="mt-4 flex h-[78px] items-end gap-1.5" aria-hidden="true">
-                    {profile.streakDays.slice(-14).map((xp, i) => (
+                    {activityCounts.map((xp, i) => (
                       <span
                         key={i}
                         className={`min-h-2 flex-1 rounded-t ${
@@ -390,7 +414,7 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
                   </div>
                   <div className="mt-2 flex justify-between text-[11px] font-bold text-faint">
                     <span>2 weeks ago</span>
-                    <span>XP per day</span>
+                    <span>{activity.length ? "Activity per day" : "XP per day"}</span>
                     <span>Today</span>
                   </div>
                 </>
@@ -400,6 +424,104 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
                 </p>
               )}
             </div>
+
+            {/* Mentor endorsements */}
+            <h2 className="mb-3 mt-7 text-[16.5px] font-extrabold">Mentor endorsements</h2>
+            {user.endorsements && user.endorsements.length > 0 ? (
+              <div className="space-y-3">
+                {user.endorsements.map((e, i) => (
+                  <article key={`${e.mentorUsername || e.mentorName}-${i}`} className="rounded-[20px] border border-gold/35 bg-card p-4 sm:p-5">
+                    <p className="text-[14px] leading-relaxed text-[#e2ecfa]">“{e.text}”</p>
+                    <p className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12.5px] font-bold text-faint">
+                      <Icon name="graduation" size={15} className="text-gold" />
+                      {e.mentorUsername ? (
+                        <Link href={`/profile/${e.mentorUsername}`} className="font-extrabold text-gold hover:underline">
+                          {e.mentorName}
+                        </Link>
+                      ) : (
+                        <b className="text-gold">{e.mentorName}</b>
+                      )}
+                      <span>· Kovimera mentor</span>
+                      {e.createdAt && (
+                        <span>
+                          ·{" "}
+                          {new Date(e.createdAt).toLocaleDateString(undefined, {
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </span>
+                      )}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                title="No endorsements yet"
+                body={
+                  isMine
+                    ? "When a mentor sees your project or assessment, their endorsement will appear here — powerful proof for recruiters."
+                    : "Mentor endorsements for this learner will appear here."
+                }
+                action={
+                  isMine ? (
+                    <Link href="/mentors" className={primaryBtn}>
+                      Meet the mentors <Icon name="arrowRight" size={16} />
+                    </Link>
+                  ) : undefined
+                }
+              />
+            )}
+
+            {/* Endorse form (mentors only, on someone else's profile) */}
+            {!isMine && me?.role === "mentor" && (
+              <form
+                className="mt-4 rounded-[20px] border border-gold/40 bg-card p-5"
+                onSubmit={async (ev) => {
+                  ev.preventDefault();
+                  if (!endorseText.trim() || endorsing) return;
+                  setEndorsing(true);
+                  setEndorseNote("");
+                  try {
+                    await api.endorse(user.username, endorseText.trim());
+                    setEndorseText("");
+                    setEndorseNote("Endorsement sent — thank you for lifting another learner.");
+                    load();
+                  } catch (err) {
+                    setEndorseNote(
+                      err instanceof ApiError ? err.message : "Could not send the endorsement.",
+                    );
+                  } finally {
+                    setEndorsing(false);
+                  }
+                }}
+              >
+                <SectionLabel>Endorse {user.name.split(" ")[0]}</SectionLabel>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                  Seen their work with your own eyes? Say what they proved — it lands on their
+                  verified portfolio.
+                </p>
+                <label className="sr-only" htmlFor="endorse-text">Endorsement</label>
+                <textarea
+                  id="endorse-text"
+                  value={endorseText}
+                  onChange={(ev) => setEndorseText(ev.target.value)}
+                  maxLength={400}
+                  rows={3}
+                  placeholder={`I reviewed ${user.name.split(" ")[0]}'s project and their API skills are genuinely job-ready…`}
+                  className="mt-3 w-full resize-y rounded-2xl border border-line-2 bg-navy/60 px-4 py-3 text-[14.5px] leading-relaxed text-ink placeholder:text-faint"
+                />
+                {endorseNote && (
+                  <p className="mt-2 text-[13px] font-bold text-teal" role="status">{endorseNote}</p>
+                )}
+                <button type="submit" disabled={!endorseText.trim() || endorsing} className={`${primaryBtn} mt-3`}>
+                  <Icon name="graduation" size={16} />
+                  {endorsing ? "Sending…" : "Send endorsement"}
+                </button>
+              </form>
+            )}
+
+            {isMine && <MoreLinks />}
 
             {/* Their posts */}
             <h2 className="mb-3 mt-7 text-[16.5px] font-extrabold">
