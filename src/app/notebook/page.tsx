@@ -16,7 +16,7 @@ import {
   ghostBtn,
   inputClass,
   primaryBtn,
-  timeAgo,
+  agoLabel,
 } from "@/components/ui";
 
 type Filter = "todo" | "mastered" | "all";
@@ -231,7 +231,7 @@ function MistakeCard({
         {mistake.manual && <Chip tone="grey">My note</Chip>}
         {mistake.mastered && <Chip tone="gold">Mastered ✓</Chip>}
         {mistake.createdAt && (
-          <span className="ml-auto text-[11.5px] font-bold text-faint">{timeAgo(mistake.createdAt)} ago</span>
+          <span className="ml-auto text-[11.5px] font-bold text-faint">{agoLabel(mistake.createdAt)}</span>
         )}
       </div>
 

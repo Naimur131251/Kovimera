@@ -571,7 +571,16 @@ export default function ProfilePage({ params }: { params: Promise<{ username: st
             ) : (
               <div className="space-y-3.5">
                 {profile.posts.map((post) => (
-                  <PostCard key={post.id} post={post} currentUsername={me?.username} />
+                  <PostCard
+                    key={post.id}
+                    post={post}
+                    currentUsername={me?.username}
+                    onDeleted={(id) =>
+                      setProfile((prev) =>
+                        prev ? { ...prev, posts: prev.posts.filter((p) => p.id !== id) } : prev,
+                      )
+                    }
+                  />
                 ))}
               </div>
             )}

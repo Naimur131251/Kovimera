@@ -6,7 +6,8 @@ import { api, ApiError } from "@/lib/api";
 import type { ChatMessage, PostAuthor } from "@/lib/types";
 import { Icon, VerifiedBadge } from "@/components/icons";
 import { AppShell } from "@/components/shell";
-import { Avatar, ErrorState, Loading, MentorBadge, timeAgo } from "@/components/ui";
+import { Avatar, ErrorState, Loading, MentorBadge, agoLabel } from "@/components/ui";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 const starters = [
   "Hi! Want to be study buddies? 👋",
@@ -22,6 +23,9 @@ export default function ChatPage({ params }: { params: Promise<{ username: strin
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
+  const [messageToDelete, setMessageToDelete] = useState<ChatMessage | null>(null);
+  const [deletingMessage, setDeletingMessage] = useState(false);
+  const [deleteMessageError, setDeleteMessageError] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
   const firstLoad = useRef(true);
   const tmpCounter = useRef(0);
@@ -99,6 +103,30 @@ export default function ChatPage({ params }: { params: Promise<{ username: strin
     }
   }
 
+  async function deleteMessage() {
+    if (!messageToDelete || deletingMessage) return;
+    setDeletingMessage(true);
+    setDeleteMessageError("");
+    try {
+      await api.deleteMessage(username, messageToDelete.id);
+      // Match the server tombstone so the next poll shows the same state.
+      setMessages((prev) =>
+        prev
+          ? prev.map((m) =>
+              m.id === messageToDelete.id ? { ...m, deleted: true, text: "" } : m,
+            )
+          : prev,
+      );
+      setMessageToDelete(null);
+    } catch (e) {
+      setDeleteMessageError(
+        e instanceof ApiError ? e.message : "Could not unsend this message. Try again.",
+      );
+    } finally {
+      setDeletingMessage(false);
+    }
+  }
+
   return (
     <AppShell>
       <div className="fade-up flex min-h-[calc(100dvh-220px)] flex-col lg:min-h-[calc(100dvh-160px)]">
@@ -160,7 +188,7 @@ export default function ChatPage({ params }: { params: Promise<{ username: strin
           ) : (
             <div className="space-y-2.5" aria-live="polite">
               {messages.map((m) => (
-                <div key={m.id} className={`flex ${m.fromMe ? "justify-end" : "justify-start"}`}>
+                <div key={m.id} className={`flex items-center gap-1.5 ${m.fromMe ? "justify-end" : "justify-start"}`}>
                   <div
                     className={`max-w-[82%] px-4 py-2.5 sm:max-w-[70%] ${
                       m.fromMe
@@ -168,13 +196,33 @@ export default function ChatPage({ params }: { params: Promise<{ username: strin
                         : "rounded-[20px] rounded-bl-md border border-line bg-card text-ink"
                     }`}
                   >
-                    <p className="whitespace-pre-wrap text-[14.5px] font-semibold leading-relaxed">{m.text}</p>
+                    {m.deleted ? (
+                      <p className="flex items-center gap-1.5 text-[13.5px] font-semibold italic opacity-70">
+                        <Icon name="trash" size={14} /> Message deleted
+                      </p>
+                    ) : (
+                      <p className="whitespace-pre-wrap text-[14.5px] font-semibold leading-relaxed">{m.text}</p>
+                    )}
                     {m.createdAt && (
                       <p className={`mt-1 text-right text-[10.5px] font-bold ${m.fromMe ? "text-[#03211c]/60" : "text-faint"}`}>
-                        {timeAgo(m.createdAt)} ago
+                        {agoLabel(m.createdAt)}
                       </p>
                     )}
                   </div>
+                  {m.fromMe && !m.deleted && !m.id.startsWith("tmp-") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteMessageError("");
+                        setMessageToDelete(m);
+                      }}
+                      aria-label="Unsend your message"
+                      title="Unsend your message"
+                      className="grid min-h-9 min-w-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-rose/10 hover:text-rose focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal active:scale-95"
+                    >
+                      <Icon name="trash" size={16} />
+                    </button>
+                  )}
                 </div>
               ))}
               <div ref={bottomRef} className="scroll-mb-56 lg:scroll-mb-40" aria-hidden="true" />
@@ -216,6 +264,19 @@ export default function ChatPage({ params }: { params: Promise<{ username: strin
           </button>
         </form>
       </div>
+      {messageToDelete && (
+        <ConfirmDialog
+          title="Unsend this message?"
+          body="This message will be removed for both of you. This cannot be undone."
+          confirmLabel="Unsend message"
+          busy={deletingMessage}
+          error={deleteMessageError}
+          onConfirm={deleteMessage}
+          onCancel={() => {
+            if (!deletingMessage) setMessageToDelete(null);
+          }}
+        />
+      )}
     </AppShell>
   );
 }

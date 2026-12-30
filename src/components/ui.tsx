@@ -6,6 +6,8 @@ import { api, ApiError } from "@/lib/api";
 import { config } from "@/lib/config";
 import type { Comment, Post } from "@/lib/types";
 import { Icon, VerifiedBadge } from "./icons";
+import { ConfirmDialog } from "./confirm-dialog";
+import { ReactionButton } from "./reaction-button";
 
 export function Logo({ size = 38, withWordmark = false }: { size?: number; withWordmark?: boolean }) {
   return (
@@ -260,6 +262,15 @@ export function timeAgo(iso?: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", year: "numeric" });
 }
 
+/** "5m ago" for recent items; a plain date ("Jan 2026") for old ones — never "Jan 2026 ago". */
+export function agoLabel(iso?: string): string {
+  if (!iso) return "";
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "";
+  const label = timeAgo(iso);
+  return Date.now() - then < 30 * 86400000 ? `${label} ago` : label;
+}
+
 export function FollowButton({
   username,
   initialFollowing,
@@ -321,7 +332,15 @@ const typeLabels: Record<Post["type"], string> = {
   question: "Question",
 };
 
-export function PostCard({ post, currentUsername }: { post: Post; currentUsername?: string }) {
+export function PostCard({
+  post,
+  currentUsername,
+  onDeleted,
+}: {
+  post: Post;
+  currentUsername?: string;
+  onDeleted?: (postId: string) => void;
+}) {
   const [helpful, setHelpful] = useState(post.helpful);
   const [inspiring, setInspiring] = useState(post.inspiring);
   const [mine, setMine] = useState<string[]>(post.myReactions);
@@ -331,7 +350,14 @@ export function PostCard({ post, currentUsername }: { post: Post; currentUsernam
   const [commentText, setCommentText] = useState("");
   const [commentCount, setCommentCount] = useState(post.commentsCount);
   const [error, setError] = useState("");
-  const isMine = currentUsername && post.author.username === currentUsername;
+  const [deleted, setDeleted] = useState(false);
+  const [confirmDeletePost, setConfirmDeletePost] = useState(false);
+  const [deletingPost, setDeletingPost] = useState(false);
+  const [deletePostError, setDeletePostError] = useState("");
+  const [commentToDelete, setCommentToDelete] = useState<Comment | null>(null);
+  const [deletingComment, setDeletingComment] = useState(false);
+  const [deleteCommentError, setDeleteCommentError] = useState("");
+  const isMine = Boolean(currentUsername && post.author.username === currentUsername);
 
   async function react(type: "helpful" | "inspiring") {
     const on = mine.includes(type);
@@ -386,6 +412,53 @@ export function PostCard({ post, currentUsername }: { post: Post; currentUsernam
     }
   }
 
+  async function deletePost() {
+    if (deletingPost) return;
+    setDeletingPost(true);
+    setDeletePostError("");
+    try {
+      await api.deletePost(post.id);
+      setConfirmDeletePost(false);
+      if (onDeleted) onDeleted(post.id);
+      else setDeleted(true);
+    } catch (e) {
+      setDeletePostError(e instanceof ApiError ? e.message : "Could not delete this post. Try again.");
+    } finally {
+      setDeletingPost(false);
+    }
+  }
+
+  async function deleteComment() {
+    if (!commentToDelete || deletingComment) return;
+    setDeletingComment(true);
+    setDeleteCommentError("");
+    try {
+      const result = await api.deleteComment(post.id, commentToDelete.id);
+      setComments((prev) => (prev ? prev.filter((c) => c.id !== commentToDelete.id) : prev));
+      setCommentCount((prev) =>
+        result.commentCount !== undefined ? result.commentCount : Math.max(0, prev - 1),
+      );
+      setCommentToDelete(null);
+    } catch (e) {
+      setDeleteCommentError(
+        e instanceof ApiError ? e.message : "Could not delete this comment. Try again.",
+      );
+    } finally {
+      setDeletingComment(false);
+    }
+  }
+
+  if (deleted) {
+    return (
+      <article
+        className="rounded-[22px] border border-dashed border-line-2 bg-card/60 p-5 text-center text-sm font-semibold text-muted"
+        role="status"
+      >
+        This post was deleted.
+      </article>
+    );
+  }
+
   return (
     <article className="rounded-[22px] border border-line bg-card p-4 sm:p-5">
       <div className="flex items-center gap-3">
@@ -408,6 +481,20 @@ export function PostCard({ post, currentUsername }: { post: Post; currentUsernam
         </div>
         {!isMine && post.author.username && (
           <FollowButton username={post.author.username} initialFollowing={post.author.isFollowing} />
+        )}
+        {isMine && (
+          <button
+            type="button"
+            onClick={() => {
+              setDeletePostError("");
+              setConfirmDeletePost(true);
+            }}
+            aria-label="Delete your post"
+            title="Delete your post"
+            className="grid min-h-10 min-w-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-rose/10 hover:text-rose focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal active:scale-95"
+          >
+            <Icon name="trash" size={18} />
+          </button>
         )}
       </div>
 
@@ -451,24 +538,22 @@ export function PostCard({ post, currentUsername }: { post: Post; currentUsernam
       )}
 
       <div className="mt-3.5 flex flex-wrap items-center gap-1 border-t border-line pt-2.5">
-        <button
+        <ReactionButton
+          icon="bulb"
+          label="Helpful"
+          count={helpful}
+          active={mine.includes("helpful")}
+          activeClass="bg-teal/15 text-teal"
           onClick={() => react("helpful")}
-          aria-pressed={mine.includes("helpful")}
-          className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition active:scale-95 ${
-            mine.includes("helpful") ? "bg-teal/15 text-teal" : "text-muted hover:text-ink"
-          }`}
-        >
-          <Icon name="bulb" size={18} /> Helpful · {helpful}
-        </button>
-        <button
+        />
+        <ReactionButton
+          icon="spark"
+          label="Inspiring"
+          count={inspiring}
+          active={mine.includes("inspiring")}
+          activeClass="bg-gold/15 text-gold"
           onClick={() => react("inspiring")}
-          aria-pressed={mine.includes("inspiring")}
-          className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-bold transition active:scale-95 ${
-            mine.includes("inspiring") ? "bg-gold/15 text-gold" : "text-muted hover:text-ink"
-          }`}
-        >
-          <Icon name="spark" size={18} /> Inspiring · {inspiring}
-        </button>
+        />
         <div className="ml-auto flex items-center gap-1">
           <button
             onClick={toggleComments}
@@ -506,11 +591,27 @@ export function PostCard({ post, currentUsername }: { post: Post; currentUsernam
             comments.map((c) => (
               <div key={c.id} className="flex gap-2.5">
                 <Avatar name={c.author.name} username={c.author.username} avatarUrl={c.author.avatarUrl} avatarColor={c.author.avatarColor} size={32} />
-                <div className="min-w-0 rounded-2xl rounded-tl-md bg-navy/60 px-3.5 py-2.5">
-                  <p className="text-[13px] font-extrabold">
-                    {c.author.name}
-                    {c.author.verified && <VerifiedBadge size={13} />}
-                    <span className="ml-2 font-semibold text-faint">{timeAgo(c.createdAt)}</span>
+                <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md bg-navy/60 px-3.5 py-2.5">
+                  <p className="flex items-center gap-1 text-[13px] font-extrabold">
+                    <span className="min-w-0 truncate">
+                      {c.author.name}
+                      {c.author.verified && <VerifiedBadge size={13} />}
+                      <span className="ml-2 font-semibold text-faint">{timeAgo(c.createdAt)}</span>
+                    </span>
+                    {currentUsername && c.author.username === currentUsername && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteCommentError("");
+                          setCommentToDelete(c);
+                        }}
+                        aria-label="Delete your comment"
+                        title="Delete your comment"
+                        className="ml-auto grid min-h-8 min-w-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-rose/10 hover:text-rose focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal active:scale-95"
+                      >
+                        <Icon name="trash" size={15} />
+                      </button>
+                    )}
                   </p>
                   <p className="mt-0.5 whitespace-pre-wrap text-[13.5px] leading-relaxed text-[#e6eefb]">{c.body}</p>
                 </div>
@@ -537,6 +638,32 @@ export function PostCard({ post, currentUsername }: { post: Post; currentUsernam
             </button>
           </form>
         </div>
+      )}
+      {confirmDeletePost && (
+        <ConfirmDialog
+          title="Delete this post?"
+          body="Your post and its comments will be removed for everyone. This cannot be undone."
+          confirmLabel="Delete post"
+          busy={deletingPost}
+          error={deletePostError}
+          onConfirm={deletePost}
+          onCancel={() => {
+            if (!deletingPost) setConfirmDeletePost(false);
+          }}
+        />
+      )}
+      {commentToDelete && (
+        <ConfirmDialog
+          title="Delete this comment?"
+          body="Your comment will be removed for everyone. This cannot be undone."
+          confirmLabel="Delete comment"
+          busy={deletingComment}
+          error={deleteCommentError}
+          onConfirm={deleteComment}
+          onCancel={() => {
+            if (!deletingComment) setCommentToDelete(null);
+          }}
+        />
       )}
     </article>
   );

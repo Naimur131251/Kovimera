@@ -179,6 +179,17 @@ function AuthFormInner({ mode }: { mode: "login" | "register" }) {
           </div>
         </div>
 
+        {mode === "login" && (
+          <p className="text-right">
+            <Link
+              href="/forgot-password"
+              className="inline-flex min-h-10 items-center text-[13.5px] font-extrabold text-teal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
+            >
+              Forgot password?
+            </Link>
+          </p>
+        )}
+
         {(fieldError || error) && (
           <p className="rounded-2xl border border-rose/40 bg-rose/10 px-4 py-3 text-sm font-semibold text-rose" role="alert">
             {fieldError || error}

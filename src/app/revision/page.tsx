@@ -22,7 +22,7 @@ function dueLabel(iso?: string): string {
   const diff = new Date(iso).getTime() - Date.now();
   if (Number.isNaN(diff)) return "";
   const days = Math.round(diff / 86400000);
-  if (days <= 0) return "due today";
+  if (days <= 0) return "today";
   if (days === 1) return "tomorrow";
   if (days < 30) return `in ${days} days`;
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });

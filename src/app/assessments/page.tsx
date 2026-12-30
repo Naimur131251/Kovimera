@@ -33,6 +33,18 @@ function formatCountdown(totalSeconds: number): string {
   return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
+/** Optional link: empty is fine; a non-empty value must be an http(s) URL. */
+function isValidOptionalLink(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function cooldownLabel(iso: string | undefined, now: number): string {
   if (!iso) return "";
   const diff = new Date(iso).getTime() - now;
@@ -100,6 +112,10 @@ export default function AssessmentsPage() {
           setExamError("Add your project title — proof needs a project, not only answers.");
           return;
         }
+        if (!isValidOptionalLink(projectLiveUrl) || !isValidOptionalLink(projectGithubUrl)) {
+          setExamError("Enter a valid link, or leave it empty.");
+          return;
+        }
         if (!explain.trim()) {
           setExamError("Explain your project in your own words — that is what recruiters trust.");
           return;
@@ -113,8 +129,14 @@ export default function AssessmentsPage() {
           answers: answers.map((a) => (a === null ? -1 : a)),
           questionIds: attempt.questions.map((q) => q.id),
           projectTitle: projectTitle.trim(),
-          projectLiveUrl: projectLiveUrl.trim() || undefined,
-          projectGithubUrl: projectGithubUrl.trim() || undefined,
+          projectLiveUrl:
+            isValidOptionalLink(projectLiveUrl) && projectLiveUrl.trim()
+              ? projectLiveUrl.trim()
+              : undefined,
+          projectGithubUrl:
+            isValidOptionalLink(projectGithubUrl) && projectGithubUrl.trim()
+              ? projectGithubUrl.trim()
+              : undefined,
           explain: explain.trim(),
         });
         setResult(res);
@@ -437,7 +459,7 @@ export default function AssessmentsPage() {
                 </label>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block">
-                    <span className="mb-1.5 block text-[13px] font-extrabold">Live link</span>
+                    <span className="mb-1.5 block text-[13px] font-extrabold">Live link (optional)</span>
                     <input
                       value={projectLiveUrl}
                       onChange={(e) => setProjectLiveUrl(e.target.value)}
@@ -447,7 +469,7 @@ export default function AssessmentsPage() {
                     />
                   </label>
                   <label className="block">
-                    <span className="mb-1.5 block text-[13px] font-extrabold">GitHub link</span>
+                    <span className="mb-1.5 block text-[13px] font-extrabold">GitHub link (optional)</span>
                     <input
                       value={projectGithubUrl}
                       onChange={(e) => setProjectGithubUrl(e.target.value)}

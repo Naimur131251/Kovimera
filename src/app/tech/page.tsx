@@ -38,6 +38,7 @@ export default function TechPage() {
   const [lockedNote, setLockedNote] = useState("");
   const [revision, setRevision] = useState<TechRevision | null>(null);
   const [projectsByTrack, setProjectsByTrack] = useState<Record<string, TechProject[]>>({});
+  const [expandedTrack, setExpandedTrack] = useState<string | null>(null);
 
   const load = useCallback(() => {
     tech
@@ -124,18 +125,78 @@ export default function TechPage() {
                 className="rounded-[22px] border border-line-2 p-5"
                 style={{ background: "linear-gradient(140deg,#12315e,#0c2c4a)" }}
               >
-                <div className="flex items-center gap-3.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedTrack((prev) => (prev === track.slug ? null : track.slug))
+                  }
+                  aria-expanded={expandedTrack === track.slug}
+                  aria-label={`${track.name} Track details`}
+                  className="flex w-full items-center gap-3.5 rounded-2xl text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal active:scale-[0.99]"
+                >
                   <span className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[16px] bg-gradient-to-br from-[#b45309] to-[#db2777] font-mono text-[15px] font-extrabold text-white">
                     {track.slug === "html" ? "</>" : track.name.slice(0, 2).toUpperCase()}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="break-words text-[18px] font-extrabold leading-snug">{track.name} Track</h2>
-                    <p className="line-clamp-2 break-words text-[13px] leading-snug text-muted">
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-[18px] font-extrabold leading-snug">
+                      {track.name} Track
+                    </span>
+                    <span className="block break-words text-[13px] leading-relaxed text-muted">
+                      {track.description || "Watch · Exam · Cheat sheet, one topic at a time"}
+                    </span>
+                    <span className="mt-1 block text-[12px] font-extrabold text-teal">
+                      {expandedTrack === track.slug ? "Hide track details" : "Tap for track details"}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="text-[22px] font-extrabold text-teal">{track.percent}%</span>
+                    <Icon
+                      name="chevron"
+                      size={18}
+                      className={`text-muted transition-transform ${expandedTrack === track.slug ? "rotate-90" : ""}`}
+                    />
+                  </span>
+                </button>
+                {expandedTrack === track.slug && (
+                  <div className="pop-in mt-4 rounded-2xl border border-line bg-navy/50 p-4">
+                    <p className="break-words text-[13.5px] leading-relaxed text-[#d8e4f5]">
                       {track.description || "Watch · Exam · Cheat sheet, one topic at a time"}
                     </p>
+                    {track.modules.length > 0 ? (
+                      <ul className="mt-3 space-y-2">
+                        {track.modules.map((mod) => (
+                          <li
+                            key={mod.title}
+                            className="flex flex-wrap items-center gap-2 text-[13px] font-bold text-muted"
+                          >
+                            <span className="min-w-0 flex-1 break-words text-ink">{mod.title}</span>
+                            <Chip tone="grey">
+                              {mod.topics.filter((t) => t.status === "passed").length}/
+                              {mod.topics.length} proven
+                            </Chip>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-3 text-[13px] font-semibold text-muted">
+                        Topics for this track are being prepared.
+                      </p>
+                    )}
+                    {(() => {
+                      const nextTopic = track.modules
+                        .flatMap((mod) => mod.topics)
+                        .find((t) => t.status === "current");
+                      return nextTopic ? (
+                        <Link
+                          href={`/tech/${track.slug}/${nextTopic.slug}`}
+                          className={`${primaryBtn} mt-4`}
+                        >
+                          Continue: {nextTopic.title} <Icon name="arrowRight" size={16} />
+                        </Link>
+                      ) : null;
+                    })()}
                   </div>
-                  <span className="text-[22px] font-extrabold text-teal">{track.percent}%</span>
-                </div>
+                )}
                 <div className="mt-4">
                   <ProgressBar percent={track.percent} />
                 </div>

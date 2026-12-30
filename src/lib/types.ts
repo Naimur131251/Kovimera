@@ -247,6 +247,8 @@ export interface ChatMessage {
   fromMe: boolean;
   text: string;
   createdAt?: string;
+  /** Tombstone for an unsent message: server returns {deleted:true, text:""}. */
+  deleted?: boolean;
 }
 
 export interface StudyBuddy {
@@ -335,6 +337,34 @@ export interface MentorRequest {
   status: string;
   message?: string;
   createdAt?: string;
+}
+
+export interface MentorSlot {
+  start: string;
+  end: string;
+  available: boolean;
+}
+
+export interface AvailabilityWindow {
+  weekday: number; // 0 = Sunday … 6 = Saturday
+  startHour: number;
+  endHour: number;
+}
+
+export interface BookingPerson {
+  name: string;
+  username: string;
+}
+
+export interface Booking {
+  id: string;
+  start: string;
+  end: string;
+  status: string;
+  topic?: string;
+  role?: string;
+  mentor: BookingPerson;
+  learner: BookingPerson;
 }
 
 export interface Challenge {

@@ -8,6 +8,11 @@ import type { Mentor, MentorRequest } from "@/lib/types";
 import { Icon, VerifiedBadge } from "@/components/icons";
 import { AppShell, MobileTopBar } from "@/components/shell";
 import {
+  AvailabilityEditor,
+  BookSessionButton,
+  MyBookings,
+} from "@/components/mentor-booking";
+import {
   Avatar,
   Chip,
   EmptyState,
@@ -30,6 +35,7 @@ export default function MentorsPage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [applyError, setApplyError] = useState("");
+  const [bookingsRefresh, setBookingsRefresh] = useState(0);
 
   const load = useCallback(() => {
     api
@@ -50,6 +56,7 @@ export default function MentorsPage() {
   }, [load]);
 
   const iAmMentor = me?.role === "mentor" || (mentors || []).some((m) => m.user.username === me?.username);
+  const canEditAvailability = iAmMentor || me?.role === "admin";
 
   async function apply(e: React.FormEvent) {
     e.preventDefault();
@@ -144,6 +151,9 @@ export default function MentorsPage() {
           )}
         </section>
 
+        <MyBookings refreshKey={bookingsRefresh} />
+        {canEditAvailability && me?.username && <AvailabilityEditor username={me.username} />}
+
         <div className="mt-6">
           {mentors === null ? (
             <Loading label="Loading mentors…" />
@@ -201,12 +211,25 @@ export default function MentorsPage() {
                       <p className="mt-3 text-[13.5px] leading-relaxed text-muted">{mentor.bio}</p>
                     )}
                     {mentor.user.username !== me?.username && (
-                      <Link
-                        href={`/messages/${mentor.user.username}`}
-                        className="mt-3.5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-teal/40 bg-teal/10 px-4 py-2.5 text-sm font-extrabold text-teal transition active:scale-95"
-                      >
-                        <Icon name="message" size={16} /> Ask {mentor.user.name.split(" ")[0]} a question
-                      </Link>
+                      <div className="mt-3.5">
+                        <div className="flex flex-wrap gap-2.5">
+                          <BookSessionButton
+                            mentor={mentor}
+                            onBooked={() => setBookingsRefresh((n) => n + 1)}
+                          />
+                          <Link
+                            href={`/messages/${mentor.user.username}`}
+                            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-teal/40 bg-teal/10 px-4 py-2.5 text-sm font-extrabold text-teal transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal active:scale-95"
+                          >
+                            <Icon name="message" size={16} /> Ask a question
+                          </Link>
+                        </div>
+                        <p className="mt-2 text-[12px] font-semibold leading-relaxed text-faint">
+                          <b className="text-muted">Book a session</b> for a scheduled time with{" "}
+                          {mentor.user.name.split(" ")[0]}. <b className="text-muted">Ask a question</b>{" "}
+                          sends a message they can answer anytime.
+                        </p>
+                      </div>
                     )}
                   </article>
                 ))}

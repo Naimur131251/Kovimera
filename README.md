@@ -71,9 +71,6 @@ git-ignored, while `.env.example` and `.env.production` are committed on purpose
 | `/notifications` | List + mark all read |
 | `/settings` | Edit profile, logout |
 
-Splash: animated Steps K once per session (`sessionStorage`), click to skip,
-`prefers-reduced-motion` shows the final mark instantly.
-
 ## API contract (aligned with `../server/index.js`, verified by smoke test)
 
 All endpoints are centralized in `src/lib/api.ts`, which also normalizes responses

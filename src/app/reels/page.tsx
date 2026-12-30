@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { errorMessage, phase3, type Reel, type ReelComment } from "@/lib/phase3";
 import { Icon, VerifiedBadge } from "@/components/icons";
+import { ReactionButton } from "@/components/reaction-button";
 import { AppShell, MobileTopBar } from "@/components/shell";
 import {
   Avatar,
@@ -301,15 +302,15 @@ export default function ReelsPage() {
 
                 {/* Action rail */}
                 <div className="absolute bottom-20 right-3 flex flex-col items-center gap-4">
-                  <RailButton
-                    label={reel.liked ? "Unlike" : "Like"}
+                  <ReactionButton
+                    variant="rail"
+                    icon="heart"
+                    ariaLabel={reel.liked ? "Unlike" : "Like"}
                     count={reel.likeCount}
                     active={reel.liked}
                     activeClass="text-rose"
                     onClick={() => toggleLike(reel)}
-                  >
-                    <Icon name="heart" size={26} filled={reel.liked} />
-                  </RailButton>
+                  />
                   <RailButton
                     label="Comments"
                     count={reel.commentCount}

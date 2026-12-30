@@ -2,6 +2,8 @@ import { config } from "./config";
 import type {
   ActivityDay,
   AppNotification,
+  AvailabilityWindow,
+  Booking,
   Challenge,
   ChatMessage,
   Comment,
@@ -17,6 +19,7 @@ import type {
   Lesson,
   LevelGroup,
   Mentor,
+  MentorSlot,
   MentorRequest,
   Mission,
   Mistake,
@@ -174,7 +177,7 @@ type Json = Record<string, unknown>;
    (messages, notifications, stories, revision) are never cached. */
 const getCache = new Map<string, { at: number; data: unknown }>();
 const CACHE_TTL_MS = 20_000;
-const NO_CACHE = /(messages|conversations|notifications|stories|revision|doubts)/;
+const NO_CACHE = /(messages|conversations|notifications|stories|revision|doubts|bookings|availability)/;
 
 async function request<T = unknown>(
   path: string,
@@ -448,8 +451,9 @@ function normalizeMessage(raw: unknown): ChatMessage {
   return {
     id: idOf(o),
     fromMe: Boolean(o.fromMe ?? o.mine ?? o.isMine),
-    text: str(o.text) || str(o.body) || "",
+    text: o.deleted ? "" : str(o.text) || str(o.body) || "",
     createdAt: str(o.createdAt),
+    deleted: Boolean(o.deleted),
   };
 }
 
@@ -542,6 +546,25 @@ function normalizeAuth(data: unknown): AuthResult {
   return { token, user };
 }
 
+
+function normalizeBooking(raw: unknown): Booking {
+  const o = isObj(raw) ? raw : {};
+  const person = (v: unknown): { name: string; username: string } => {
+    const po = isObj(v) ? v : {};
+    return { name: str(po.name) || "Learner", username: str(po.username) || "" };
+  };
+  return {
+    id: idOf(o),
+    start: str(o.start) || "",
+    end: str(o.end) || "",
+    status: str(o.status) || "booked",
+    topic: str(o.topic),
+    role: str(o.role),
+    mentor: person(o.mentor),
+    learner: person(o.learner),
+  };
+}
+
 export const api = {
   async register(input: { name: string; username?: string; email: string; password: string }) {
     return normalizeAuth(
@@ -565,6 +588,24 @@ export const api = {
     return normalizeAuth(
       await request("/api/auth/demo", { method: "POST", body: { ...deviceFields() }, auth: false }),
     );
+  },
+  async forgotPassword(email: string): Promise<{ ok: boolean; demoResetToken?: string }> {
+    const data = await request("/api/auth/forgot-password", {
+      method: "POST",
+      body: { email },
+      auth: false,
+    });
+    const o = isObj(data) ? data : {};
+    return { ok: o.ok !== false, demoResetToken: str(o.demoResetToken) || undefined };
+  },
+  async resetPassword(token: string, newPassword: string): Promise<{ ok: boolean }> {
+    const data = await request("/api/auth/reset-password", {
+      method: "POST",
+      body: { token, newPassword },
+      auth: false,
+    });
+    const o = isObj(data) ? data : {};
+    return { ok: o.ok !== false };
   },
   /* Phase 5 sessions. serverLogout reads the token synchronously (request
      builds headers before the first await), so callers may clear the local
@@ -699,6 +740,28 @@ export const api = {
       body: str(o.body) || body,
       author: normalizeAuthor(o.author ?? o.user),
       createdAt: str(o.createdAt),
+    };
+  },
+  async deletePost(postId: string): Promise<void> {
+    await request(`/api/posts/${encodeURIComponent(postId)}`, { method: "DELETE" });
+  },
+  async deleteComment(
+    postId: string,
+    commentId: string,
+  ): Promise<{ ok: boolean; commentCount?: number }> {
+    const data = await request(
+      `/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
+      { method: "DELETE" },
+    );
+    const o = isObj(data) ? data : {};
+    return {
+      ok: o.ok !== false,
+      commentCount:
+        o.commentCount !== undefined
+          ? num(o.commentCount)
+          : o.commentsCount !== undefined
+            ? num(o.commentsCount)
+            : undefined,
     };
   },
   async createPost(input: {
@@ -1179,6 +1242,12 @@ export const api = {
     const msg = normalizeMessage(raw);
     return { ...msg, fromMe: true, text: msg.text || text };
   },
+  async deleteMessage(username: string, messageId: string): Promise<void> {
+    await request(
+      `/api/conversations/${encodeURIComponent(username)}/messages/${encodeURIComponent(messageId)}`,
+      { method: "DELETE" },
+    );
+  },
   async studyBuddies(): Promise<StudyBuddy[]> {
     const data = await request("/api/study-buddies");
     return arr(unwrap(data, ["buddies", "items", "users"])).map((b) => {
@@ -1323,6 +1392,47 @@ export const api = {
     return request(`/api/users/${encodeURIComponent(username)}/endorse`, {
       method: "POST",
       body: { text },
+    });
+  },
+
+  async mentorAvailability(username: string, days = 7): Promise<MentorSlot[]> {
+    const data = await request(
+      `/api/mentors/${encodeURIComponent(username)}/availability?days=${days}`,
+    );
+    const o = isObj(data) ? data : {};
+    return arr(o.slots ?? data)
+      .map((item) => {
+        const so = isObj(item) ? item : {};
+        return {
+          start: str(so.start) || "",
+          end: str(so.end) || "",
+          available: so.available !== false,
+        };
+      })
+      .filter((slot) => slot.start);
+  },
+  async updateMyAvailability(availability: AvailabilityWindow[]): Promise<void> {
+    await request("/api/mentors/me/availability", {
+      method: "PUT",
+      body: { availability },
+    });
+  },
+  async createBooking(input: {
+    mentorUsername: string;
+    start: string;
+    topic: string;
+  }): Promise<Booking> {
+    const data = await request("/api/bookings", { method: "POST", body: input });
+    return normalizeBooking(unwrap(data, ["booking"]));
+  },
+  async myBookings(): Promise<Booking[]> {
+    const data = await request("/api/bookings/me");
+    return arr(unwrap(data, ["bookings", "items"])).map(normalizeBooking);
+  },
+  async cancelBooking(id: string): Promise<void> {
+    await request(`/api/bookings/${encodeURIComponent(id)}/cancel`, {
+      method: "POST",
+      body: {},
     });
   },
 

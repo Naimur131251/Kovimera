@@ -64,7 +64,7 @@ export default function InterviewPage() {
         setLevel((prev) => prev || m.levels[0] || "");
       })
       .catch((e: unknown) => {
-        setMeta({ topics: [], levels: [], totalQuestions: 0 });
+        setMeta({ topics: [], levels: [], totalQuestions: 0, topicCounts: {}, topicLevelCounts: {} });
         setError(errorMessage(e, "Could not load interview practice. Please try again."));
       });
     phase3
@@ -76,6 +76,20 @@ export default function InterviewPage() {
   useEffect(() => {
     loadMeta();
   }, [loadMeta]);
+
+  // How many questions exist for the chosen topic (and level, when the
+  // server reports per-level counts). Undefined = server did not say.
+  const availableCount: number | undefined = !meta
+    ? undefined
+    : (meta.topicLevelCounts[`${topic}|${level}`] ??
+      meta.topicCounts[topic] ??
+      (/^mixed$/i.test(topic) && meta.totalQuestions > 0 ? meta.totalQuestions : undefined));
+
+  // Keep the chosen count exact: never ask for more questions than exist.
+  const effectiveCount =
+    availableCount === undefined || availableCount <= 0 || count <= availableCount
+      ? count
+      : (countOptions.filter((c) => c <= availableCount).at(-1) ?? availableCount);
 
   // Per-question timer counts up while you write (pauses on the model answer).
   useEffect(() => {
@@ -96,13 +110,21 @@ export default function InterviewPage() {
 
   async function start() {
     if (starting) return;
+    if (availableCount !== undefined && availableCount === 0) {
+      setSessionError(
+        availableCount === 0
+          ? "No questions are available for this topic and level yet — pick another combination."
+          : `Only ${availableCount} questions are available for this topic.`,
+      );
+      return;
+    }
     setStarting(true);
     setSessionError("");
     try {
       const created = await phase3.startInterview({
         topic: topic || "Mixed",
         level: level || "Beginner",
-        count,
+        count: effectiveCount,
       });
       setSession(created);
       setIndex(0);
@@ -230,6 +252,9 @@ export default function InterviewPage() {
                           }`}
                         >
                           {t}
+                          {meta.topicCounts[t] !== undefined && (
+                            <span className="ml-1.5 opacity-75">· {meta.topicCounts[t]}</span>
+                          )}
                         </button>
                       ))}
                     </div>
@@ -277,21 +302,44 @@ export default function InterviewPage() {
                   <div>
                     <SectionLabel>Questions</SectionLabel>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {countOptions.map((c) => (
-                        <button
-                          key={c}
-                          onClick={() => setCount(c)}
-                          aria-pressed={count === c}
-                          className={`min-h-10 min-w-12 rounded-full border px-4 py-2 text-[13.5px] font-extrabold transition active:scale-95 ${
-                            count === c
-                              ? "border-teal bg-teal text-[#03211c]"
-                              : "border-line bg-navy/50 text-muted hover:text-ink"
-                          }`}
-                        >
-                          {c}
-                        </button>
-                      ))}
+                      {(availableCount !== undefined &&
+                      availableCount > 0 &&
+                      availableCount <= 10 &&
+                      !countOptions.includes(availableCount)
+                        ? [...countOptions, availableCount].sort((a, b) => a - b)
+                        : countOptions
+                      ).map((c) => {
+                        const exceeds = availableCount !== undefined && c > availableCount;
+                        return (
+                          <button
+                            key={c}
+                            onClick={() => setCount(c)}
+                            disabled={exceeds}
+                            aria-pressed={effectiveCount === c}
+                            aria-label={
+                              exceeds
+                                ? `${c} questions (only ${availableCount} available)`
+                                : `${c} questions`
+                            }
+                            title={exceeds ? `Only ${availableCount} available for this topic` : undefined}
+                            className={`min-h-10 min-w-12 rounded-full border px-4 py-2 text-[13.5px] font-extrabold transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-35 ${
+                              effectiveCount === c && !exceeds
+                                ? "border-teal bg-teal text-[#03211c]"
+                                : "border-line bg-navy/50 text-muted hover:text-ink"
+                            }`}
+                          >
+                            {c}
+                          </button>
+                        );
+                      })}
                     </div>
+                    {availableCount !== undefined && (
+                      <p className="mt-2 text-[12.5px] font-semibold text-faint" role="status">
+                        {availableCount === 0
+                          ? `No questions available for ${topic || "this topic"}${level ? ` · ${level}` : ""} yet — pick another topic or level.`
+                          : `${availableCount} question${availableCount === 1 ? "" : "s"} available for ${topic || "this topic"}${level ? ` · ${level}` : ""}. You will get exactly the number you choose.`}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -301,9 +349,18 @@ export default function InterviewPage() {
                   {sessionError}
                 </p>
               )}
-              <button onClick={start} disabled={starting} className={`${primaryBtn} mt-6 w-full sm:w-auto`}>
+              <button
+                onClick={start}
+                disabled={
+                  starting ||
+                  (availableCount !== undefined && availableCount === 0)
+                }
+                className={`${primaryBtn} mt-6 w-full sm:w-auto`}
+              >
                 <Icon name="briefcase" size={18} />
-                {starting ? "Preparing questions…" : `Start interview · ${count} questions`}
+                {starting
+                  ? "Preparing questions…"
+                  : `Start interview · ${effectiveCount} question${effectiveCount === 1 ? "" : "s"}`}
               </button>
               <p className="mt-3 text-[12.5px] leading-relaxed text-faint">
                 A timer runs per question so you feel real interview pace. No pressure — it never cuts you off.

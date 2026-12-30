@@ -266,6 +266,10 @@ export interface InterviewMeta {
   topics: string[];
   levels: string[];
   totalQuestions: number;
+  /** Questions available per topic (when the server reports them). */
+  topicCounts: Record<string, number>;
+  /** Questions available per "topic|level" pair (when reported). */
+  topicLevelCounts: Record<string, number>;
 }
 
 export interface InterviewQuestion {
@@ -652,10 +656,61 @@ export const phase3 = {
   async interviewMeta(): Promise<InterviewMeta> {
     const data = await request("/api/interview/meta");
     const o = isObj(data) ? data : {};
+    const countOf = (v: unknown): number | undefined => {
+      if (!isObj(v)) return undefined;
+      const raw =
+        v.count ?? v.questionCount ?? v.available ?? v.availableCount ?? v.total ?? v.questions;
+      return raw !== undefined && raw !== null && !Array.isArray(raw) ? num(raw) : undefined;
+    };
+    const topicCounts: Record<string, number> = {};
+    const topicLevelCounts: Record<string, number> = {};
+    // Topics may arrive as objects carrying their own counts.
+    for (const item of arr(o.topics)) {
+      const label = labelOf(item);
+      const count = countOf(item);
+      if (label && count !== undefined) topicCounts[label] = count;
+      if (label && isObj(item)) {
+        for (const lv of arr(item.levels)) {
+          const levelLabel = labelOf(lv);
+          const levelCount = countOf(lv);
+          if (levelLabel && levelCount !== undefined)
+            topicLevelCounts[`${label}|${levelLabel}`] = levelCount;
+        }
+        if (isObj(item.levelCounts)) {
+          for (const [levelLabel, value] of Object.entries(item.levelCounts)) {
+            if (typeof value === "number") topicLevelCounts[`${label}|${levelLabel}`] = value;
+          }
+        }
+      }
+    }
+    // Or as a separate map / list of counts.
+    for (const source of [o.topicCounts, o.countsByTopic, o.availableByTopic, o.counts]) {
+      if (isObj(source)) {
+        for (const [label, value] of Object.entries(source)) {
+          if (typeof value === "number") topicCounts[label] = value;
+          else {
+            const count = countOf(value);
+            if (count !== undefined) topicCounts[label] = count;
+          }
+        }
+      } else {
+        for (const item of arr(source)) {
+          if (!isObj(item)) continue;
+          const label = labelOf(item.topic ?? item);
+          const count = countOf(item);
+          if (!label || count === undefined) continue;
+          const levelLabel = item.level !== undefined ? labelOf(item.level) : "";
+          if (levelLabel) topicLevelCounts[`${label}|${levelLabel}`] = count;
+          else topicCounts[label] = count;
+        }
+      }
+    }
     return {
       topics: arr(o.topics).map(labelOf).filter(Boolean),
       levels: arr(o.levels).map(labelOf).filter(Boolean),
       totalQuestions: num(o.totalQuestions),
+      topicCounts,
+      topicLevelCounts,
     };
   },
   async startInterview(input: {

@@ -118,7 +118,12 @@ export default function GroupPage({ params }: { params: Promise<{ slug: string }
                 />
               ) : (
                 posts.map((post) => (
-                  <PostCard key={post.id} post={post} currentUsername={user?.username} />
+                  <PostCard
+                    key={post.id}
+                    post={post}
+                    currentUsername={user?.username}
+                    onDeleted={(id) => setPosts((prev) => prev.filter((p) => p.id !== id))}
+                  />
                 ))
               )}
             </div>

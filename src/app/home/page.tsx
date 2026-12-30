@@ -111,7 +111,12 @@ export default function HomePage() {
             />
           ) : (
             visiblePosts.map((post) => (
-              <PostCard key={post.id} post={post} currentUsername={user?.username} />
+              <PostCard
+                key={post.id}
+                post={post}
+                currentUsername={user?.username}
+                onDeleted={(id) => setPosts((prev) => (prev ? prev.filter((p) => p.id !== id) : prev))}
+              />
             ))
           )}
         </div>

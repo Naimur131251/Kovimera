@@ -6,7 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { Story } from "@/lib/types";
 import { Icon } from "./icons";
-import { Avatar, MentorBadge, primaryBtn, timeAgo } from "./ui";
+import { Avatar, MentorBadge, primaryBtn, agoLabel } from "./ui";
 
 export const storyBackgrounds: { key: string; label: string; css: string }[] = [
   { key: "teal", label: "Teal", css: "linear-gradient(150deg,#0d9488,#155e8a)" },
@@ -372,7 +372,7 @@ function StoryViewer({
             </p>
             <p className="text-[12px] font-bold text-white/75">
               {story.author.level !== undefined ? `Level ${story.author.level} · ` : ""}
-              {timeAgo(story.createdAt)} ago
+              {agoLabel(story.createdAt)}
             </p>
           </div>
           <button onClick={onClose} autoFocus aria-label="Close stories" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black/25 text-white active:scale-95">

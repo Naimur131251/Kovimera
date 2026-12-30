@@ -6,7 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import type { AppNotification } from "@/lib/types";
 import { Icon, type IconName } from "@/components/icons";
 import { AppShell } from "@/components/shell";
-import { Avatar, EmptyState, ErrorState, Loading, timeAgo } from "@/components/ui";
+import { Avatar, EmptyState, ErrorState, Loading, agoLabel } from "@/components/ui";
 
 const typeIcons: Record<string, IconName> = {
   message: "message",
@@ -153,7 +153,7 @@ export default function NotificationsPage() {
                           {n.text}
                         </span>
                         {n.createdAt && (
-                          <span className="mt-0.5 block text-xs font-bold text-faint">{timeAgo(n.createdAt)} ago</span>
+                          <span className="mt-0.5 block text-xs font-bold text-faint">{agoLabel(n.createdAt)}</span>
                         )}
                       </span>
                       {!n.read && <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-teal" aria-label="Unread" />}
