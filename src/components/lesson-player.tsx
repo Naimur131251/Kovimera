@@ -11,6 +11,7 @@ import {
   type VideoVariantKey,
   type VideoVoice,
 } from "@/lib/tech";
+import { proxiedVideoUrl } from "@/lib/video-proxy";
 
 /**
  * Lesson video player: language (English/Bangla) x voice (Man/Woman)
@@ -350,7 +351,7 @@ export function LessonPlayer({
             key={variant.url}
             ref={videoRef}
             title={`${title} video lesson (${LANG_LABEL[resolved.language]}, ${VOICE_LABEL[resolved.voice]} voice)`}
-            src={variant.url}
+            src={proxiedVideoUrl(variant.url)}
             controls
             controlsList="nodownload"
             disablePictureInPicture
