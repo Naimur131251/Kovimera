@@ -7,6 +7,8 @@ import type { Concept, LearnData } from "@/lib/types";
 import { Icon } from "@/components/icons";
 import { AppShell, MobileTopBar } from "@/components/shell";
 import { Chip, EmptyState, ErrorState, Loading, Logo, ProgressBar, SectionLabel } from "@/components/ui";
+import { courseKeyOf, enrollments, selectionOf, type EnrollmentState } from "@/lib/enrollments";
+import { ActiveLearningBar, StartSelectionButton } from "@/components/active-learning";
 
 export default function LearnPage() {
   const [data, setData] = useState<LearnData | null>(null);
@@ -14,6 +16,7 @@ export default function LearnPage() {
   const [lockedNote, setLockedNote] = useState("");
   const [track, setTrack] = useState<string | null>(null);
   const [revisionDue, setRevisionDue] = useState(0);
+  const [slots, setSlots] = useState<EnrollmentState | null>(null);
 
   const load = useCallback(() => {
     api
@@ -27,6 +30,7 @@ export default function LearnPage() {
   useEffect(() => {
     load();
     api.revision().then((r) => setRevisionDue(r.dueCount)).catch(() => undefined);
+    enrollments.get().then(setSlots).catch(() => setSlots(null));
   }, [load]);
 
   const tracks = useMemo(() => {
@@ -54,6 +58,10 @@ export default function LearnPage() {
     : (data?.progressPercent ?? 0);
   const continueConcept =
     trackConcepts.find((c) => c.status === "current") || data?.continueConcept || null;
+  const courseSelection = activeTrack
+    ? selectionOf(slots, "course", courseKeyOf(activeTrack))
+    : null;
+  const courseOpen = Boolean(courseSelection && (courseSelection.active || courseSelection.completed));
 
   return (
     <AppShell>
@@ -80,6 +88,8 @@ export default function LearnPage() {
               <StatPill icon="zap" iconClass="text-gold" value={data.xp.toLocaleString()} label="Total XP" />
               <StatPill icon="trophy" iconClass="text-teal" value={`Level ${data.level}`} label={data.trackTitle} />
             </div>
+
+            <ActiveLearningBar state={slots} />
 
             {/* Track tabs */}
             {tracks.length > 1 && (
@@ -153,10 +163,26 @@ export default function LearnPage() {
                 </span>
                 <span>Level {data.level}</span>
               </div>
+              <div className="mt-4">
+                <StartSelectionButton
+                  kind="course"
+                  selection={courseSelection}
+                  state={slots}
+                  continueHref={continueConcept ? `/lesson/${continueConcept.slug}` : undefined}
+                  onChanged={setSlots}
+                  onMessage={setLockedNote}
+                />
+                {courseSelection && !courseOpen && (
+                  <p className="mt-2 text-[12.5px] font-semibold text-muted">
+                    Browsing is free — lessons open after you start this course. It will use
+                    1 of your 2 learning slots until you finish it.
+                  </p>
+                )}
+              </div>
             </section>
 
             {/* Continue */}
-            {continueConcept && (
+            {continueConcept && courseOpen && (
               <Link
                 href={`/lesson/${continueConcept.slug}`}
                 className="mt-3.5 flex items-center gap-3.5 rounded-[20px] border border-teal/40 bg-card p-4 transition hover:border-teal/70 active:scale-[0.99]"
@@ -255,10 +281,15 @@ export default function LearnPage() {
                         <ConceptNode
                           key={concept.id}
                           concept={concept}
+                          gated={!courseOpen}
                           isLast={index === group.concepts.length - 1}
                           onLocked={() =>
                             setLockedNote(
-                              `“${concept.title}” unlocks after you prove the concept before it. One step at a time — you are close.`,
+                              courseOpen
+                                ? `“${concept.title}” unlocks after you prove the concept before it. One step at a time — you are close.`
+                                : slots?.full
+                                  ? `Your 2 learning slots are full (${slots.active.map((a) => a.title).join(" + ")}). Finish one active course or technology first — 1 course + 1 technology also counts as 2.`
+                                  : `Start ${activeTrack || "this course"} first — it uses 1 of your 2 learning slots, and its lessons open right away.`,
                             )
                           }
                         />
@@ -335,13 +366,15 @@ function StatPill({
 function ConceptNode({
   concept,
   isLast,
+  gated,
   onLocked,
 }: {
   concept: Concept;
   isLast: boolean;
+  gated?: boolean;
   onLocked: () => void;
 }) {
-  const locked = concept.status === "locked";
+  const locked = concept.status === "locked" || Boolean(gated && concept.status !== "done");
   const inner = (
     <>
       {!isLast && (
@@ -379,7 +412,8 @@ function ConceptNode({
         )}
       </span>
       {concept.status === "done" && concept.score !== undefined && <Chip>{concept.score}%</Chip>}
-      {concept.status === "current" && <Chip tone="gold">Start →</Chip>}
+      {concept.status === "current" && !gated && <Chip tone="gold">Start →</Chip>}
+      {gated && concept.status !== "done" && <Chip tone="grey">Locked</Chip>}
     </>
   );
 

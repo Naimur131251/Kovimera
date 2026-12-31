@@ -797,7 +797,17 @@ export const api = {
     const stats = isObj(o.stats) ? o.stats : isObj(o.user) ? (o.user as Json) : {};
 
     let levels: LevelGroup[] = [];
-    const rawLevels = arr(o.levels);
+    // Server sends every course track under o.tracks (Full-Stack Web,
+    // Python & Data, ...); merge them so each course gets its own tab and
+    // its own Start button for the 2-slot rule. o.levels is web-only.
+    const rawTrackLevels = arr(o.tracks).flatMap((t) => {
+      const to = isObj(t) ? t : {};
+      return arr(to.levels).map((l) => {
+        const lo = isObj(l) ? l : {};
+        return { ...lo, track: str(lo.track) || str(to.track) };
+      });
+    });
+    const rawLevels = rawTrackLevels.length ? rawTrackLevels : arr(o.levels);
     if (rawLevels.length) {
       levels = rawLevels.map((l) => {
         const lo = isObj(l) ? l : {};

@@ -12,6 +12,8 @@ import {
   type TechTrack,
 } from "@/lib/tech";
 import { Icon } from "@/components/icons";
+import { enrollments, selectionOf, type EnrollmentState } from "@/lib/enrollments";
+import { ActiveLearningBar, StartSelectionButton } from "@/components/active-learning";
 import { AppShell, MobileTopBar } from "@/components/shell";
 import {
   Chip,
@@ -39,6 +41,7 @@ export default function TechPage() {
   const [revision, setRevision] = useState<TechRevision | null>(null);
   const [projectsByTrack, setProjectsByTrack] = useState<Record<string, TechProject[]>>({});
   const [expandedTrack, setExpandedTrack] = useState<string | null>(null);
+  const [slots, setSlots] = useState<EnrollmentState | null>(null);
 
   const load = useCallback(() => {
     tech
@@ -55,6 +58,7 @@ export default function TechPage() {
 
   useEffect(() => {
     tech.revision().then(setRevision).catch(() => setRevision(null));
+    enrollments.get().then(setSlots).catch(() => setSlots(null));
   }, []);
 
   useEffect(() => {
@@ -84,6 +88,8 @@ export default function TechPage() {
             sheet, then revision so you never forget.
           </p>
         </header>
+
+        <ActiveLearningBar state={slots} />
 
         {revision && revision.dueCount > 0 && (
           <RevisionSection revision={revision} onDone={() => tech.revision().then(setRevision).catch(() => undefined)} />
@@ -186,7 +192,8 @@ export default function TechPage() {
                       const nextTopic = track.modules
                         .flatMap((mod) => mod.topics)
                         .find((t) => t.status === "current");
-                      return nextTopic ? (
+                      const sel = selectionOf(slots, "technology", track.slug);
+                      return nextTopic && sel && (sel.active || sel.completed) ? (
                         <Link
                           href={`/tech/${track.slug}/${nextTopic.slug}`}
                           className={`${primaryBtn} mt-4`}
@@ -205,6 +212,28 @@ export default function TechPage() {
                     {track.passedCount} of {track.totalTopics} topics proven
                   </span>
                   <span>{track.percent === 100 && track.totalTopics > 0 ? "Track complete ✓" : "Keep going"}</span>
+                </div>
+                <div className="mt-4">
+                  <StartSelectionButton
+                    kind="technology"
+                    selection={selectionOf(slots, "technology", track.slug)}
+                    state={slots}
+                    continueHref={(() => {
+                      const nextTopic = track.modules.flatMap((m) => m.topics).find((t) => t.status === "current");
+                      return nextTopic ? `/tech/${track.slug}/${nextTopic.slug}` : undefined;
+                    })()}
+                    onChanged={setSlots}
+                    onMessage={setLockedNote}
+                  />
+                  {(() => {
+                    const sel = selectionOf(slots, "technology", track.slug);
+                    return sel && !sel.active && !sel.completed ? (
+                      <p className="mt-2 text-[12.5px] font-semibold text-muted">
+                        Browsing is free — topics open after you start this technology. It will
+                        use 1 of your 2 learning slots until you finish it.
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
               </div>
 
@@ -234,12 +263,21 @@ export default function TechPage() {
                           key={topic.slug}
                           trackSlug={track.slug}
                           topic={topic}
+                          gated={(() => {
+                            const sel = selectionOf(slots, "technology", track.slug);
+                            return Boolean(sel && !sel.active && !sel.completed);
+                          })()}
                           isLast={index === mod.topics.length - 1}
-                          onLocked={() =>
+                          onLocked={() => {
+                            const sel = selectionOf(slots, "technology", track.slug);
                             setLockedNote(
-                              `“${topic.title}” unlocks after you pass the topic before it. One step at a time — you are close.`,
-                            )
-                          }
+                              sel && !sel.active && !sel.completed
+                                ? slots?.full
+                                  ? `Your 2 learning slots are full (${slots.active.map((a) => a.title).join(" + ")}). Finish one active course or technology first — 1 course + 1 technology also counts as 2.`
+                                  : `Start the ${track.name} Track first — it uses 1 of your 2 learning slots, and its topics open right away.`
+                                : `“${topic.title}” unlocks after you pass the topic before it. One step at a time — you are close.`,
+                            );
+                          }}
                         />
                       ))}
                     </div>
@@ -283,14 +321,16 @@ function TopicNode({
   trackSlug,
   topic,
   isLast,
+  gated,
   onLocked,
 }: {
   trackSlug: string;
   topic: TechTopicSummary;
   isLast: boolean;
+  gated?: boolean;
   onLocked: () => void;
 }) {
-  const locked = topic.status === "locked";
+  const locked = topic.status === "locked" || Boolean(gated && topic.status !== "passed");
   const inner = (
     <>
       {!isLast && (
@@ -313,9 +353,9 @@ function TopicNode({
         }`}
       >
         <Icon
-          name={topic.status === "passed" ? "check" : topic.status === "current" ? "play" : "lock"}
+          name={topic.status === "passed" ? "check" : locked ? "lock" : "play"}
           size={20}
-          filled={topic.status === "current"}
+          filled={!locked && topic.status === "current"}
           className={topic.status === "current" ? "ml-0.5" : ""}
         />
       </span>

@@ -16,6 +16,7 @@ import {
 import { Icon } from "@/components/icons";
 import { AppShell } from "@/components/shell";
 import { Chip, ErrorState, Loading, SectionLabel, ghostBtn, inputClass, primaryBtn } from "@/components/ui";
+import { AdminEnrollmentReset } from "@/components/admin-enrollment-reset";
 
 /**
  * Phase 5 — Admin/Moderator content panel.
@@ -1223,6 +1224,7 @@ export default function AdminContentPage() {
                     </button>
                   </div>
                 </form>
+                <AdminEnrollmentReset />
               </>
             )}
           </>
