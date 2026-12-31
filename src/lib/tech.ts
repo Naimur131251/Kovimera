@@ -112,6 +112,55 @@ export interface TopicProgress {
   cheatSheetUnlocked: boolean;
 }
 
+export type VideoLanguage = "en" | "bn";
+export type VideoVoice = "man" | "woman";
+export type VideoVariantKey = "enMan" | "enWoman" | "bnMan" | "bnWoman";
+export interface VideoVariant {
+  url: string;
+  youtubeId: string;
+  kind: "youtube" | "file" | "";
+}
+export type TopicVideos = Record<VideoVariantKey, VideoVariant>;
+export interface TopicCaptions {
+  en: string;
+  bn: string;
+}
+export interface VideoPreferences {
+  language: VideoLanguage;
+  voice: VideoVoice;
+  cc: boolean;
+}
+export const EMPTY_VIDEOS: TopicVideos = {
+  enMan: { url: "", youtubeId: "", kind: "" },
+  enWoman: { url: "", youtubeId: "", kind: "" },
+  bnMan: { url: "", youtubeId: "", kind: "" },
+  bnWoman: { url: "", youtubeId: "", kind: "" },
+};
+function normalizeVideos(raw: unknown): TopicVideos {
+  const o = isObj(raw) ? raw : {};
+  const out = { ...EMPTY_VIDEOS };
+  (Object.keys(EMPTY_VIDEOS) as VideoVariantKey[]).forEach((key) => {
+    const v = o[key];
+    if (typeof v === "string") {
+      out[key] = { url: v, youtubeId: "", kind: v ? "file" : "" };
+    } else if (isObj(v)) {
+      out[key] = {
+        url: str(v.url) || "",
+        youtubeId: str(v.youtubeId) || "",
+        kind: v.kind === "youtube" || v.kind === "file" ? v.kind : "",
+      };
+    }
+  });
+  return out;
+}
+function normalizeCaptions(raw: unknown): TopicCaptions {
+  const o = isObj(raw) ? raw : {};
+  return {
+    en: typeof o.en === "string" ? o.en : "",
+    bn: typeof o.bn === "string" ? o.bn : "",
+  };
+}
+
 export interface TechTopicDetail {
   slug: string;
   title: string;
@@ -124,6 +173,9 @@ export interface TechTopicDetail {
   practiceTasks: PracticeTask[];
   hasVideo: boolean;
   youtubeId?: string;
+  videoUrl?: string;
+  videos: TopicVideos;
+  captions: TopicCaptions;
   videoDurationSec?: number;
 }
 
@@ -346,6 +398,9 @@ export const tech = {
         }),
         hasVideo: Boolean(t.hasVideo ?? t.youtubeId),
         youtubeId: str(t.youtubeId),
+        videoUrl: str(t.videoUrl),
+        videos: normalizeVideos(t.videos),
+        captions: normalizeCaptions(t.captions),
         videoDurationSec:
           t.videoDurationSec !== undefined && t.videoDurationSec !== null
             ? num(t.videoDurationSec)
@@ -610,6 +665,11 @@ export const tech = {
     };
   },
 
+  /** Remember language/voice/CC on the learner profile (localStorage too). */
+  async saveVideoPreferences(prefs: VideoPreferences): Promise<void> {
+    await request("/api/users/me", { method: "PATCH", body: { videoPreferences: prefs } });
+  },
+
   /** Staff quick-set of a topic video (Settings form). */
   async setTopicVideo(slug: string, videoUrl: string): Promise<void> {
     await request(`/api/admin/tech-topics/${encodeURIComponent(slug)}`, {
@@ -810,6 +870,9 @@ export interface AdminTopicFull {
   practice: { prompt: string; starterCode: string } | null;
   practiceTasks: AdminPracticeTask[];
   videoUrl: string;
+  videos: Record<VideoVariantKey, string>;
+  captions: TopicCaptions;
+  scripts: TopicCaptions;
   videoDurationSec?: number;
   exam: { passMark: number; durationSec: number; questions: AdminExamQuestion[] };
   cheatSheet: { sections: { heading: string; items: string[] }[]; code: string };
@@ -828,6 +891,9 @@ export interface AdminTopicPayload {
   practice: { prompt: string; starterCode: string } | null;
   practiceTasks: AdminPracticeTask[];
   videoUrl: string;
+  videos: Record<VideoVariantKey, string>;
+  captions: TopicCaptions;
+  scripts: TopicCaptions;
   videoDurationSec?: number;
   exam: { passMark: number; durationSec: number; questions: AdminExamQuestion[] };
   cheatSheet: { sections: { heading: string; items: string[] }[]; code: string };
@@ -976,6 +1042,15 @@ export const adminContent = {
         };
       }),
       videoUrl: str(t.videoUrl) || "",
+      videos: (() => {
+        const v = normalizeVideos(t.videos);
+        return {
+          enMan: v.enMan.url, enWoman: v.enWoman.url,
+          bnMan: v.bnMan.url, bnWoman: v.bnWoman.url,
+        };
+      })(),
+      captions: normalizeCaptions(t.captions),
+      scripts: normalizeCaptions(t.scripts),
       videoDurationSec:
         t.videoDurationSec !== undefined && t.videoDurationSec !== null
           ? num(t.videoDurationSec)
@@ -1017,6 +1092,21 @@ export const adminContent = {
     await request(`/api/admin/content/topics/${encodeURIComponent(slug)}`, {
       method: "PATCH",
       body: payload,
+    });
+  },
+
+  /** Lesson-pack import: patch existing topics from one JSON file. */
+  async importTopics(
+    topics: unknown[],
+  ): Promise<{ slug: string; ok: boolean; error?: string }[]> {
+    const data = await request("/api/admin/content/import", {
+      method: "POST",
+      body: { topics },
+    });
+    const o = isObj(data) ? data : {};
+    return arr(o.results).map((r) => {
+      const ro = isObj(r) ? r : {};
+      return { slug: str(ro.slug) || "?", ok: Boolean(ro.ok), error: str(ro.error) };
     });
   },
 

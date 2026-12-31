@@ -44,6 +44,9 @@ function emptyForm(trackSlug: string, order: number, moduleTitle = ""): TopicFor
     practice: { prompt: "", starterCode: "" },
     practiceTasks: [],
     videoUrl: "",
+    videos: { enMan: "", enWoman: "", bnMan: "", bnWoman: "" },
+    captions: { en: "", bn: "" },
+    scripts: { en: "", bn: "" },
     videoDurationSec: undefined,
     exam: {
       passMark: 70,
@@ -104,6 +107,11 @@ export default function AdminContentPage() {
   const [submissions, setSubmissions] = useState<ProjectSubmission[] | null>(null);
   const [reviewFeedback, setReviewFeedback] = useState<Record<string, string>>({});
   const [reviewBusy, setReviewBusy] = useState("");
+  const [importText, setImportText] = useState("");
+  const [importBusy, setImportBusy] = useState(false);
+  const [importResults, setImportResults] = useState<
+    { slug: string; ok: boolean; error?: string }[] | null
+  >(null);
   const [doubts, setDoubts] = useState<Doubt[] | null>(null);
   const [doubtAnswers, setDoubtAnswers] = useState<Record<string, string>>({});
   const [doubtBusy, setDoubtBusy] = useState("");
@@ -131,6 +139,32 @@ export default function AdminContentPage() {
         ),
       );
   }, []);
+
+  async function runImport() {
+    if (importBusy) return;
+    let topics: unknown[];
+    try {
+      const parsed = JSON.parse(importText) as { topics?: unknown[] } | unknown[];
+      topics = Array.isArray(parsed) ? parsed : parsed.topics || [];
+      if (!topics.length) throw new Error("empty");
+    } catch {
+      showToast("That is not valid import JSON — expected { \"topics\": [ ... ] }.");
+      return;
+    }
+    setImportBusy(true);
+    setImportResults(null);
+    try {
+      const results = await adminContent.importTopics(topics);
+      setImportResults(results);
+      const okCount = results.filter((r) => r.ok).length;
+      showToast(`Import finished: ${okCount} of ${results.length} topics updated.`);
+      load();
+    } catch (e) {
+      showToast(e instanceof ApiError ? e.message : "Import failed. Please try again.");
+    } finally {
+      setImportBusy(false);
+    }
+  }
 
   const loadPanelExtras = useCallback(() => {
     adminContent.projects().then(setProjects).catch(() => setProjects([]));
@@ -224,6 +258,14 @@ export default function AdminContentPage() {
         hint: task.hint.trim(),
       })),
       videoUrl: form.videoUrl.trim(),
+      videos: {
+        enMan: form.videos.enMan.trim(),
+        enWoman: form.videos.enWoman.trim(),
+        bnMan: form.videos.bnMan.trim(),
+        bnWoman: form.videos.bnWoman.trim(),
+      },
+      captions: { en: form.captions.en, bn: form.captions.bn },
+      scripts: { en: form.scripts.en, bn: form.scripts.bn },
       videoDurationSec: form.videoDurationSec || undefined,
       exam: {
         passMark: form.exam.passMark,
@@ -800,6 +842,74 @@ export default function AdminContentPage() {
                 }}
               />
             )}
+
+            {/* Lesson-pack import */}
+            <SectionLabel className="mt-9">Import lesson pack (JSON)</SectionLabel>
+            <div className="mt-2.5 rounded-[20px] border border-line bg-card p-4">
+              <p className="text-[13.5px] leading-relaxed text-muted">
+                Paste a lesson-pack import JSON (or choose the file) to fill existing topics
+                with exam questions, cheat sheets, captions and scripts in one go. Video
+                links stay empty in the file — add the 4 YouTube (Unlisted) links per topic
+                in the topic editor above. Existing topics are updated by slug; nothing new
+                is created.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                <label className={`${ghostBtn} cursor-pointer`}>
+                  Choose JSON file
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) file.text().then(setImportText).catch(() => undefined);
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={importBusy || !importText.trim()}
+                  onClick={runImport}
+                  className={primaryBtn}
+                >
+                  {importBusy ? "Importing…" : "Import topics"}
+                </button>
+                {importText.trim() && (
+                  <span className="text-[12.5px] font-bold text-faint">
+                    {Math.round(importText.length / 1024)} KB ready
+                  </span>
+                )}
+              </div>
+              <label htmlFor="import-json" className="mb-1.5 mt-3.5 block text-sm font-bold">
+                Import JSON
+              </label>
+              <textarea
+                id="import-json"
+                value={importText}
+                onChange={(e) => setImportText(e.target.value)}
+                rows={5}
+                spellCheck={false}
+                placeholder='{"topics": [{"slug": "html-document-structure", ...}]}'
+                className={monoAreaClass}
+              />
+              {importResults && (
+                <ul className="mt-3 space-y-1.5" role="status">
+                  {importResults.map((r) => (
+                    <li
+                      key={r.slug}
+                      className={`rounded-xl border px-3.5 py-2 text-[13px] font-semibold ${
+                        r.ok
+                          ? "border-teal/40 bg-teal/10 text-teal"
+                          : "border-rose/40 bg-rose/10 text-rose"
+                      }`}
+                    >
+                      {r.ok ? "✓" : "✗"} {r.slug}
+                      {r.error ? ` — ${r.error}` : " updated"}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
 
             {/* Projects */}
             <SectionLabel className="mt-9">Projects</SectionLabel>
@@ -1386,7 +1496,7 @@ function TopicEditor({
       <SectionLabel className="mt-7">1 · Video</SectionLabel>
       <div className="mt-2.5 grid gap-4 sm:grid-cols-[1fr_180px]">
         <Field
-          label="YouTube video URL"
+          label="Legacy single video URL (fallback)"
           htmlFor="topic-video"
           hint="Leave empty for “Video coming soon” — learners study the written lesson meanwhile."
         >
@@ -1410,6 +1520,65 @@ function TopicEditor({
             }
             placeholder="e.g. 420"
             className={inputClass}
+          />
+        </Field>
+      </div>
+
+      <p className="mt-4 text-[13px] leading-relaxed text-muted">
+        Lesson versions — learners choose language and voice (default Bangla + Woman).
+        Paste a YouTube <b>Unlisted</b> link or a direct https .mp4/.webm link for each
+        version you have; leave the rest empty and the player falls back gracefully.
+      </p>
+      <div className="mt-2.5 grid gap-4 sm:grid-cols-2">
+        {(
+          [
+            ["bnWoman", "Bangla · Woman video URL"],
+            ["bnMan", "Bangla · Man video URL"],
+            ["enWoman", "English · Woman video URL"],
+            ["enMan", "English · Man video URL"],
+          ] as const
+        ).map(([key, label]) => (
+          <Field key={key} label={label} htmlFor={`topic-video-${key}`}>
+            <input
+              id={`topic-video-${key}`}
+              value={form.videos[key]}
+              onChange={(e) => set({ videos: { ...form.videos, [key]: e.target.value } })}
+              placeholder="https://www.youtube.com/watch?v=…"
+              inputMode="url"
+              className={inputClass}
+            />
+          </Field>
+        ))}
+      </div>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Field
+          label="Bangla captions (paste .srt or .vtt text)"
+          htmlFor="topic-captions-bn"
+          hint="Shown when the learner turns CC on. Leave empty for no Bangla captions."
+        >
+          <textarea
+            id="topic-captions-bn"
+            value={form.captions.bn}
+            onChange={(e) => set({ captions: { ...form.captions, bn: e.target.value } })}
+            rows={6}
+            spellCheck={false}
+            placeholder={"WEBVTT\n\n1\n00:00:00.000 --> 00:00:04.000\n..."}
+            className={monoAreaClass}
+          />
+        </Field>
+        <Field
+          label="English captions (paste .srt or .vtt text)"
+          htmlFor="topic-captions-en"
+          hint="Shown when the learner turns CC on. Leave empty for no English captions."
+        >
+          <textarea
+            id="topic-captions-en"
+            value={form.captions.en}
+            onChange={(e) => set({ captions: { ...form.captions, en: e.target.value } })}
+            rows={6}
+            spellCheck={false}
+            placeholder={"WEBVTT\n\n1\n00:00:00.000 --> 00:00:04.000\n..."}
+            className={monoAreaClass}
           />
         </Field>
       </div>

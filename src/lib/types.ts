@@ -20,6 +20,7 @@ export interface User {
   track?: string;
   role?: string;
   endorsements?: Endorsement[];
+  videoPreferences?: { language: "en" | "bn"; voice: "man" | "woman"; cc: boolean };
   activity?: ActivityDay[];
 }
 

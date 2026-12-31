@@ -18,6 +18,8 @@ import {
   type TopicProgress,
 } from "@/lib/tech";
 import { Icon } from "./icons";
+import { LessonPlayer } from "./lesson-player";
+import { useAuth } from "@/lib/auth";
 import { AppShell } from "./shell";
 import { Chip, ErrorState, Loading, ProgressBar, ghostBtn, primaryBtn } from "./ui";
 
@@ -39,6 +41,7 @@ function formatClock(totalSec: number): string {
 }
 
 export function TechTopicView({ trackSlug, slug }: { trackSlug: string; slug: string }) {
+  const { user } = useAuth();
   const [data, setData] = useState<TechTopicPage | null>(null);
   const [progress, setProgress] = useState<TopicProgress | null>(null);
   const [error, setError] = useState("");
@@ -690,41 +693,24 @@ export function TechTopicView({ trackSlug, slug }: { trackSlug: string; slug: st
             {/* ---------- Step 1: Video ---------- */}
             {step === 1 && (
               <section className="mt-5" aria-label="Watch the video lesson">
-                {topic.hasVideo && topic.youtubeId ? (
+                {topic.hasVideo ? (
                   <>
-                    <div
-                      ref={videoWrapRef}
-                      data-protected
-                      className="relative aspect-video w-full overflow-hidden rounded-[20px] border border-line-2 bg-black"
-                    >
-                      <iframe
-                        ref={iframeRef}
-                        title={`${topic.title} video lesson`}
-                        src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(topic.youtubeId)}?rel=0&modestbranding=1&enablejsapi=1${videoStart !== null ? `&start=${videoStart}&autoplay=1` : ""}`}
-                        className={`h-full w-full ${away ? "blur-md" : ""}`}
-                        allow="accelerometer; autoplay; encrypted-media; picture-in-picture"
-                        allowFullScreen
-                        referrerPolicy="strict-origin-when-cross-origin"
+                    <div ref={videoWrapRef}>
+                      <LessonPlayer
+                        title={topic.title}
+                        videos={topic.videos}
+                        captions={topic.captions}
+                        legacyYoutubeId={topic.youtubeId}
+                        watermarkText={watermarkText}
+                        away={away}
+                        seekTo={videoStart}
+                        profilePrefs={user?.videoPreferences}
+                        iframeRef={iframeRef}
                       />
-                      {/* Moving watermark (deterrent: screenshots stay traceable) */}
-                      <div
-                        className="pointer-events-none absolute inset-0 overflow-hidden"
-                        aria-hidden="true"
-                      >
-                        <span className="watermark-drift absolute left-0 top-0 whitespace-nowrap text-[13px] font-extrabold text-white/35 [text-shadow:0_1px_6px_rgba(0,0,0,0.8)]">
-                          {watermarkText}
-                        </span>
-                        <span
-                          className="watermark-drift absolute left-0 top-0 whitespace-nowrap text-[13px] font-extrabold text-white/25 [text-shadow:0_1px_6px_rgba(0,0,0,0.8)]"
-                          style={{ animationDelay: "-13s" }}
-                        >
-                          {watermarkText}
-                        </span>
-                      </div>
                     </div>
-                    <p className="mt-2.5 text-[12.5px] leading-relaxed text-faint">
-                      Use the player controls for playback speed and captions (CC) if the video
-                      provides them. Leaving this tab pauses and blurs the video.
+                    <p className="mt-2 text-[12.5px] leading-relaxed text-faint">
+                      Choose language and voice above; CC turns captions on or off. Leaving
+                      this tab pauses and blurs the video.
                     </p>
 
                     {progress.videoCompleted ? (
@@ -1182,7 +1168,7 @@ export function TechTopicView({ trackSlug, slug }: { trackSlug: string; slug: st
                     busy={examBusy}
                     onRetry={startExam}
                     onCheatSheet={() => setStep(4)}
-                    hasVideo={Boolean(topic.hasVideo && topic.youtubeId)}
+                    hasVideo={Boolean(topic.hasVideo)}
                     onReviewVideo={reviewVideoAt}
                   />
                 ) : exam ? (
