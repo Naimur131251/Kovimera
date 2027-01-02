@@ -26,6 +26,7 @@ export interface Selection {
 
 export interface EnrollmentState {
   maxActive: number;
+  unlimited?: boolean;
   activeCount: number;
   slotsFree: number;
   full: boolean;
@@ -65,11 +66,13 @@ export function normalizeEnrollments(raw: unknown): EnrollmentState | null {
   if (!o || !Array.isArray(o.selections)) return null;
   const selections = arr(o.selections).map(normalizeSelection);
   const active = selections.filter((s) => s.active);
+  const unlimited = Boolean(o.unlimited);
   return {
     maxActive: Number(o.maxActive) || 2,
+    unlimited,
     activeCount: active.length,
-    slotsFree: Math.max(0, (Number(o.maxActive) || 2) - active.length),
-    full: active.length >= (Number(o.maxActive) || 2),
+    slotsFree: unlimited ? 99 : Math.max(0, (Number(o.maxActive) || 2) - active.length),
+    full: !unlimited && active.length >= (Number(o.maxActive) || 2),
     active,
     completed: selections.filter((s) => s.completed),
     selections,

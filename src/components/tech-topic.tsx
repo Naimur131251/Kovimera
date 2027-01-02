@@ -546,13 +546,13 @@ export function TechTopicView({ trackSlug, slug }: { trackSlug: string; slug: st
 
   /* Revision schedule for step 5 */
   useEffect(() => {
-    if (step !== 5 || !progress?.examPassed || revisionLoadTried.current) return;
+    if (step !== 5 || (!progress?.examPassed && !progress?.staffUnlimited) || revisionLoadTried.current) return;
     revisionLoadTried.current = true;
     tech
       .revision()
       .then(setRevision)
       .catch(() => setRevision({ due: [], upcoming: [], dueCount: 0 }));
-  }, [step, progress?.examPassed]);
+  }, [step, progress?.examPassed, progress?.staffUnlimited]);
 
   async function startRevision() {
     if (revBusy) return;
@@ -904,7 +904,7 @@ export function TechTopicView({ trackSlug, slug }: { trackSlug: string; slug: st
             {/* ---------- Step 2: Practice ---------- */}
             {step === 2 && (
               <section className="mt-5" aria-label="Practice tasks">
-                {!progress.videoCompleted ? (
+                {!progress.videoCompleted && !progress.staffUnlimited ? (
                   <div className="rounded-[20px] border border-dashed border-line-2 bg-card/60 p-6 text-center">
                     <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[rgba(148,190,233,0.12)] text-muted">
                       <Icon name="lock" size={26} />
@@ -1140,7 +1140,7 @@ export function TechTopicView({ trackSlug, slug }: { trackSlug: string; slug: st
             {/* ---------- Step 3: Exam ---------- */}
             {step === 3 && (
               <section className="mt-5" aria-label="Topic exam" data-protected>
-                {!progress.videoCompleted || !practiceGateOpen ? (
+                {(!progress.videoCompleted || !practiceGateOpen) && !progress.staffUnlimited ? (
                   <div className="rounded-[20px] border border-dashed border-line-2 bg-card/60 p-6 text-center">
                     <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[rgba(148,190,233,0.12)] text-muted">
                       <Icon name="lock" size={26} />
@@ -1540,7 +1540,7 @@ export function TechTopicView({ trackSlug, slug }: { trackSlug: string; slug: st
             {/* ---------- Step 5: Revision ---------- */}
             {step === 5 && (
               <section className="mt-5" aria-label="Revision">
-                {!progress.examPassed ? (
+                {!progress.examPassed && !progress.staffUnlimited ? (
                   <div className="rounded-[20px] border border-dashed border-line-2 bg-card/60 p-6 text-center">
                     <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[rgba(148,190,233,0.12)] text-muted">
                       <Icon name="refresh" size={26} />

@@ -61,7 +61,9 @@ export default function LearnPage() {
   const courseSelection = activeTrack
     ? selectionOf(slots, "course", courseKeyOf(activeTrack))
     : null;
-  const courseOpen = Boolean(courseSelection && (courseSelection.active || courseSelection.completed));
+  const courseOpen = Boolean(
+    slots?.unlimited || (courseSelection && (courseSelection.active || courseSelection.completed)),
+  );
 
   return (
     <AppShell>

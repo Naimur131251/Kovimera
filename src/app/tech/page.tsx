@@ -193,7 +193,7 @@ export default function TechPage() {
                         .flatMap((mod) => mod.topics)
                         .find((t) => t.status === "current");
                       const sel = selectionOf(slots, "technology", track.slug);
-                      return nextTopic && sel && (sel.active || sel.completed) ? (
+                      return nextTopic && sel && (sel.active || sel.completed || slots?.unlimited) ? (
                         <Link
                           href={`/tech/${track.slug}/${nextTopic.slug}`}
                           className={`${primaryBtn} mt-4`}
@@ -227,7 +227,7 @@ export default function TechPage() {
                   />
                   {(() => {
                     const sel = selectionOf(slots, "technology", track.slug);
-                    return sel && !sel.active && !sel.completed ? (
+                    return sel && !sel.active && !sel.completed && !slots?.unlimited ? (
                       <p className="mt-2 text-[12.5px] font-semibold text-muted">
                         Browsing is free — topics open after you start this technology. It will
                         use 1 of your 2 learning slots until you finish it.
@@ -265,7 +265,7 @@ export default function TechPage() {
                           topic={topic}
                           gated={(() => {
                             const sel = selectionOf(slots, "technology", track.slug);
-                            return Boolean(sel && !sel.active && !sel.completed);
+                            return Boolean(sel && !sel.active && !sel.completed && !slots?.unlimited);
                           })()}
                           isLast={index === mod.topics.length - 1}
                           onLocked={() => {
@@ -379,7 +379,9 @@ function TopicNode({
             <Icon name="video" size={12} /> Video
           </Chip>
         )}
-        {topic.status === "passed" && topic.bestScore !== undefined ? (
+        {topic.draft ? (
+          <Chip tone="gold">Draft · staff</Chip>
+        ) : topic.status === "passed" && topic.bestScore !== undefined ? (
           <Chip>{topic.bestScore}%</Chip>
         ) : topic.status === "current" ? (
           <Chip tone="gold">Start →</Chip>

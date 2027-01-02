@@ -80,6 +80,7 @@ export interface TechTopicSummary {
   hasVideo: boolean;
   examPassed: boolean;
   bestScore?: number;
+  draft?: boolean;
 }
 
 export interface TechModule {
@@ -110,6 +111,7 @@ export interface TopicProgress {
   attempts: number;
   cooldownUntil?: string;
   cheatSheetUnlocked: boolean;
+  staffUnlimited?: boolean;
 }
 
 export type VideoLanguage = "en" | "bn";
@@ -321,6 +323,7 @@ function normalizeProgress(raw: unknown): TopicProgress {
     attempts: num(o.attempts),
     cooldownUntil: str(o.cooldownUntil),
     cheatSheetUnlocked: Boolean(o.cheatSheetUnlocked ?? o.examPassed),
+    staffUnlimited: Boolean(o.staffUnlimited),
   };
 }
 

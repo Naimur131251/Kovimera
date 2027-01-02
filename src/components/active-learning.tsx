@@ -21,9 +21,13 @@ export function ActiveLearningBar({ state }: { state: EnrollmentState | null }) 
     >
       <div className="flex flex-wrap items-center gap-2">
         <b className="text-[15px]">My learning</b>
-        <Chip tone={state.full ? "gold" : "grey"}>
-          Active learning {state.activeCount}/{state.maxActive}
-        </Chip>
+        {state.unlimited ? (
+          <Chip tone="gold">Staff · no locks</Chip>
+        ) : (
+          <Chip tone={state.full ? "gold" : "grey"}>
+            Active learning {state.activeCount}/{state.maxActive}
+          </Chip>
+        )}
         {state.completed.length > 0 && (
           <Chip tone="grey">{state.completed.length} completed ✓</Chip>
         )}
@@ -47,11 +51,17 @@ export function ActiveLearningBar({ state }: { state: EnrollmentState | null }) 
           Nothing active yet — start a course or a technology below.
         </p>
       )}
-      <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted">
-        You can learn at most <b className="text-ink">2 things at a time</b>. Courses and
-        technologies count together — <b className="text-ink">1 course + 1 technology also
-        fills both slots</b>. Finish one to free a slot, then start the next.
-      </p>
+      {state.unlimited ? (
+        <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted">
+          Staff account — open any course or technology, no slot limit and no topic locks.
+        </p>
+      ) : (
+        <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted">
+          You can learn at most <b className="text-ink">2 things at a time</b>. Courses and
+          technologies count together — <b className="text-ink">1 course + 1 technology also
+          fills both slots</b>. Finish one to free a slot, then start the next.
+        </p>
+      )}
     </section>
   );
 }
@@ -94,6 +104,13 @@ export function StartSelectionButton({
       <span className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-teal/40 bg-teal/10 px-4 py-2.5 text-sm font-extrabold text-teal">
         <Icon name="play" size={14} filled /> Active · slot in use
       </span>
+    );
+  }
+  if (state.unlimited && continueHref) {
+    return (
+      <a href={continueHref} className={primaryBtn}>
+        Open <Icon name="arrowRight" size={16} />
+      </a>
     );
   }
   if (state.full) {
